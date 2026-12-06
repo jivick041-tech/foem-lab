@@ -88,7 +88,7 @@ dialog#dlg::backdrop{background:rgba(0,0,0,.4)}
 </div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dlg"><div class="dh"><b id="dlgT"></b><button type="button" class="btn ghost sm" id="dlgX">關閉</button></div>
-<form id="dlgF" class="qf"></form><div class="df"><button type="button" class="btn ghost" id="dlgDel">刪除</button><button type="button" class="btn" id="dlgS">儲存</button></div></dialog>
+<form id="dlgF" class="qf"></form><div class="df" style="flex-wrap:wrap"><span><button type="button" class="btn ghost" id="dlgDel">刪除</button> <span class="small mute" id="dlgHint"></span></span><span><button type="button" class="btn ghost" id="dlgD">只存草稿</button> <button type="button" class="btn" id="dlgS">儲存</button></span></div></dialog>
 
 <style>
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-top:16px}
@@ -217,6 +217,26 @@ function live(type,base){
   REC.filter(r=>r.type===type).forEach(r=>{r.data.deleted?m.delete(r.key):m.set(r.key,{...r.data,id:r.key})});
   return[...m.values()];
 }
+const AN=['plan','ms','met','rep','reading'];
+function view(type,key,base){
+  const pub=REC.find(r=>r.type===type&&r.key===key),dr=REC.find(r=>r.type==='draft'&&r.key===type+'|'+key);
+  if(dr&&(!pub||String(dr.time)>String(pub.time)))return{data:dr.data,state:'draft',deleted:false};
+  if(pub)return{data:pub.data.deleted?null:pub.data,state:'pub',deleted:!!pub.data.deleted};
+  return{data:base,state:base?'base':'',deleted:false};
+}
+function pending(s){
+  const st=s._st||{},out=[];
+  const planX={topic:zhOf(s.topic)||'',topicEn:s.topic?.en||'',question:zhOf(s.plan?.question)||'',questionEn:s.plan?.question?.en||'',criteria:(s.plan?.criteria||[]).map(c=>({label:zhOf(c.label),target:zhOf(c.target),current:zhOf(c.current)})),outputs:(s.plan?.outputs||[]).map(zhOf).join(', ')};
+  if(st.plan&&st.plan!=='pub')out.push(['plan',s.id,planX]);
+  if(st.ms&&st.ms!=='pub')out.push(['ms',s.id,{items:s.milestones.map(m=>({name:zhOf(m.name),en:m.name?.en||'',status:m.status,due:m.due||'',actual:m.actual||''}))}]);
+  if(st.met&&st.met!=='pub')out.push(['met',s.id,{items:s.metrics.map(m=>({name:m.name,unit:m.unit,target:m.target??'',points:m.points.map(p=>p[0]+'='+p[1]).join(', ')}))}]);
+  s.reports.forEach(r=>{if(r.state&&r.state!=='pub'&&r.summary)out.push(['rep',s.id+'|'+r.date,{summary:zhOf(r.summary),summaryEn:r.summary?.en||'',ms:zhOf(r.ms)||'',file:r.file}])});
+  return out;
+}
+const rdX=r=>({title:r.title,source:r.source,link:r.link||'',students:r.students.map(id=>stu(id)?.name||id),week:r.week,lab:!!r.lab,why:zhOf(r.why),whyEn:r.why?.en||'',focus:zhOf(r.focus),focusEn:r.focus?.en||''});
+async function publishMany(list){let n=0;for(const[t,k,d]of list){if(await save(t,k,d))n++}applyOv();route(true);toast('已發布 '+n+' 項')}
+const ST={base:['建議・未審閱','Suggestion'],draft:['草稿・未發布','Draft'],pub:['已發布','Published']};
+const stc=st=>T()&&st&&ST[st]?`<span class="chip ${st==='pub'?'ok':'draft'}">${ST[st][0]}</span>`:'';
 const sidByName=n=>D.students.find(s=>isMe(s,n))?.id||n;
 function applyOv(){
   if(!BASE)BASE=structuredClone({students:D.students,readings:D.readings,integration:D.integration,papers:D.papers,thesis:D.thesis,gates:D.gates});
@@ -226,17 +246,28 @@ function applyOv(){
     ['degree','coAdvisor','name','en'].forEach(k=>{if(d[k])s[k]=d[k]});if(d.lang)s.lang=d.lang==='en'?'en':'';
     if(d.topic)s.topic=d.topicEn?{zh:d.topic,en:d.topicEn}:d.topic;
     if(d.readingRequired!==undefined)s.readingRequired=!!d.readingRequired;});
-  R('plan').forEach(r=>{const s=stu(r.key);if(!s)return;const d=r.data;
-    s.plan={draft:!!d.draft,question:d.questionEn?{zh:d.question,en:d.questionEn}:d.question,criteria:(d.criteria||[]).map(c=>({label:c.label,target:c.target,current:c.current})),outputs:String(d.outputs||'').split(/[,、，\n]/).map(x=>x.trim()).filter(Boolean)}});
-  R('ms').forEach(r=>{const s=stu(r.key);if(s)s.milestones=(r.data.items||[]).map(m=>({name:m.en?{zh:m.name,en:m.en}:m.name,status:m.status||'todo',due:m.due||'',actual:m.actual||''}))});
-  R('rep').forEach(r=>{const s=stu(r.key);if(s)s.reports=(r.data.items||[]).filter(x=>x.date).map(x=>({date:x.date,summary:x.summary,file:x.file||'',ms:x.ms||''})).sort((a,b)=>a.date<b.date?-1:1)});
+  D.students.forEach(s=>{
+    s._st={};
+    const bp=s.plan||zhOf(s.topic)?{topic:zhOf(s.topic)||'',topicEn:s.topic?.en||'',question:zhOf(s.plan?.question)||'',questionEn:s.plan?.question?.en||'',criteria:(s.plan?.criteria||[]).map(c=>({label:zhOf(c.label),target:zhOf(c.target),current:zhOf(c.current)})),outputs:(s.plan?.outputs||[]).map(zhOf).join(', ')}:null;
+    let v=view('plan',s.id,bp);s._st.plan=v.state;
+    if(v.data){const d=v.data;s.topic=d.topic?(d.topicEn?{zh:d.topic,en:d.topicEn}:d.topic):s.topic;s.plan=d.question||(d.criteria||[]).length?{question:d.questionEn?{zh:d.question,en:d.questionEn}:d.question,criteria:d.criteria||[],outputs:String(d.outputs||'').split(/[,、，\n]/).map(x=>x.trim()).filter(Boolean)}:null}else{s.plan=null}
+    v=view('ms',s.id,s.milestones.length?{items:s.milestones.map(m=>({name:zhOf(m.name),en:m.name?.en||'',status:m.status,due:m.due||'',actual:m.actual||''}))}:null);s._st.ms=v.state;
+    s.milestones=(v.data?.items||[]).map(m=>({name:m.en?{zh:m.name,en:m.en}:m.name,status:m.status||'todo',due:m.due||'',actual:m.actual||''}));
+    v=view('met',s.id,s.metrics.length?{items:s.metrics.map(m=>({name:m.name,unit:m.unit,target:m.target??'',points:m.points.map(p=>p[0]+'='+p[1]).join(', ')}))}:null);s._st.met=v.state;
+    s.metrics=(v.data?.items||[]).map(m=>({name:m.name,unit:m.unit||'',target:m.target===''||m.target==null?null:+m.target,points:String(m.points||'').split(/[,，;\n]/).map(x=>x.split('=')).filter(x=>x.length===2&&x[0].trim()).map(x=>[x[0].trim(),+x[1]]).filter(x=>!isNaN(x[1]))})).filter(m=>m.points.length);
+    const dates=new Set([...s.reports.map(r=>r.date),...REC.filter(r=>r.type==='rep'&&r.key.startsWith(s.id+'|')).map(r=>r.key.split('|')[1]),...REC.filter(r=>r.type==='draft'&&r.key.startsWith('rep|'+s.id+'|')).map(r=>r.key.split('|')[2])]);
+    s.reports=[...dates].sort().map(dt=>{const b=s.reports.find(r=>r.date===dt);const bd=b&&b.summary?{summary:zhOf(b.summary),summaryEn:b.summary?.en||'',ms:zhOf(b.ms)||'',file:b.file||''}:null;
+      const w=view('rep',s.id+'|'+dt,bd);if(w.deleted)return null;return{date:dt,state:w.state,summary:w.data?(w.data.summaryEn?{zh:w.data.summary,en:w.data.summaryEn}:w.data.summary):'',ms:w.data?.ms||'',file:w.data?.file||b?.file||''}}).filter(Boolean);
+  });
   R('thesis').forEach(r=>{D.thesis=D.thesis.filter(t=>t.student!==r.key);if(!r.data.deleted)D.thesis.push({student:r.key,proposal:r.data.proposal,defense:r.data.defense,chapters:r.data.chapters||[]})});
   R('gate').forEach(r=>{const[mo,sid]=r.key.split('|');let g=D.gates.find(x=>x.month===mo);if(!g){g={month:mo,state:'',rows:[]};D.gates.push(g)}
     if(r.data.state!==undefined&&!sid){g.state=r.data.state;return}
     let row=g.rows.find(x=>x.student===sid);if(!row){row={student:sid};g.rows.push(row)}Object.assign(row,r.data)});
   D.papers=live('paper',D.papers).map(p=>({...p,first:sidByName(p.first)}));
   D.integration=live('integ',D.integration).map(i=>({...i,members:(Array.isArray(i.members)?i.members:String(i.members||'').split(/[,、，]/)).map(x=>x.trim()).filter(Boolean).map(sidByName)}));
-  D.readings=live('reading',D.readings).map(x=>({...x,students:(Array.isArray(x.students)?x.students:[]).map(sidByName),why:x.whyEn!==undefined?{zh:x.why,en:x.whyEn}:x.why,focus:x.focusEn!==undefined?{zh:x.focus,en:x.focusEn}:x.focus}));
+  const rids=new Set([...D.readings.map(r=>r.id),...REC.filter(r=>r.type==='reading').map(r=>r.key),...REC.filter(r=>r.type==='draft'&&r.key.startsWith('reading|')).map(r=>r.key.split('|')[1])]);
+  D.readings=[...rids].map(id=>{const b=D.readings.find(r=>r.id===id);const bd=b?{...b,why:zhOf(b.why),whyEn:b.why?.en||'',focus:zhOf(b.focus),focusEn:b.focus?.en||''}:null;const w=view('reading',id,bd);if(!w.data||w.deleted)return null;const x=w.data;
+    return{...x,id,state:w.state,students:(Array.isArray(x.students)?x.students:[]).map(sidByName),why:x.whyEn?{zh:x.why,en:x.whyEn}:x.why,focus:x.focusEn?{zh:x.focus,en:x.focusEn}:x.focus}}).filter(Boolean);
   if(T())R('tpriv').forEach(r=>{const s=stu(r.key);if(!s||!s._t)return;const d=r.data;
     if(d.status)s._t.status=d.status;['note','assess'].forEach(k=>{if(d[k]!==undefined)s._t[k]=d[k]});
     if(d.discuss!==undefined)s._t.discuss=String(d.discuss).split('\n').map(x=>x.trim()).filter(Boolean);
@@ -260,12 +291,13 @@ const F={
   attend:[['scope','國內／國際','sel',['國內','國際']],['conf','研討會名稱'],['date','舉辦日期'],['organizer','主辦單位'],['person','參與人'],['topic','論文主題'],['authors','作者序列','area'],['award','得獎資訊'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
   event:[['date','日期','date'],['title','事項'],['who','相關同學（以逗號分隔，會出現在他們的工作期限）'],['note','備註','area']],
-  sinfo:[['name','姓名'],['en','英文名'],['lang','顯示語言','sel',SEL.lang],['degree','年級'],['coAdvisor','共同指導'],['topic','研究主題（中文）'],['topicEn','研究主題（英文）'],['readingRequired','每週必讀一篇','chk']],
+  sinfo:[['name','姓名'],['en','英文名'],['lang','顯示語言','sel',SEL.lang],['degree','年級'],['coAdvisor','共同指導'],['readingRequired','每週必讀一篇','chk']],
   tpriv:[['status','燈號','sel',SEL.status],['assess','整體評估','area'],['discuss','建議討論（一行一項）','area'],['risks','風險與議題','rows',[['text','內容'],['since','開始日期','date'],['state','狀態','sel',['未解決','待確認','已解決']]]],['note','老師備註','area']],
   sadv:[['text','後續研究建議（學生看得到）','area']],
-  plan:[['question','研究問題（中文）','area'],['questionEn','研究問題（英文）','area'],['criteria','成功標準','rows',[['label','指標'],['target','目標'],['current','目前']]],['outputs','預計產出（以逗號分隔）'],['draft','仍是草稿','chk']],
+  plan:[['topic','研究主題（中文）'],['topicEn','研究主題（英文）'],['question','研究問題（中文）','area'],['questionEn','研究問題（英文）','area'],['criteria','成功標準','rows',[['label','指標'],['target','目標'],['current','目前']]],['outputs','預計產出（以逗號分隔）']],
+  met:[['items','關鍵指標（數據點格式：日期=數值，以逗號分隔）','rows',[['name','指標名稱'],['unit','單位'],['target','目標值'],['points','數據點，例 2026-08-10=13.79, 2026-08-31=12.16','area']]]],
   ms:[['items','里程碑（有截止日的會列入學生的工作期限）','rows',[['name','名稱（中文）'],['en','名稱（英文）'],['status','狀態','sel',SEL.ms],['due','截止日','date'],['actual','完成日','date']]]],
-  rep:[['items','週報紀錄','rows',[['date','日期','date'],['summary','摘要','area'],['file','檔名']]]],
+  rep:[['summary','摘要（中文）','area'],['summaryEn','摘要（英文）','area'],['ms','推進的里程碑'],['file','檔名']],
   thesis:[['proposal','計畫書審查日','date'],['defense','學位口試日','date'],['chapters','章節','rows',[['name','章節'],['status','狀態','sel',SEL.ch],['due','截止日','date']]]],
   paper:[['title','論文題目'],['first','第一作者'],['authors','共同作者（以逗號分隔）','list'],['journal','目標期刊'],['stage','階段','sel',SEL.stage],['due','下一個期限','date'],['dueWhat','期限內容（例：審稿回覆）'],['note','備註','area']],
   gate:[['decision','決定'],['conditions','下月條件','area']],
@@ -274,7 +306,7 @@ const F={
   integ:[['title','標題'],['members','相關同學（以逗號分隔）','list'],['link','連結點'],['why','原因','area'],['first','第一步','area'],['evidence','根據'],['status','狀態','sel',SEL.integ]],
   reading:[['title','論文題目'],['source','期刊、年份'],['link','DOI 連結（https://doi.org/…）'],['students','推薦給（以逗號分隔）','list'],['week','推薦週（該週任一天）','date'],['lab','實驗室論文','chk'],['why','為什麼推薦（中文）','area'],['whyEn','為什麼推薦（英文）','area'],['focus','閱讀重點（中文）','area'],['focusEn','閱讀重點（英文）','area']]
 };
-const TTL={conf:'研討會',attend:'參加紀錄',award:'得獎紀錄',event:'行事曆事項',sinfo:'基本資料',tpriv:'教師評估',sadv:'後續研究建議',plan:'研究計畫',ms:'里程碑',rep:'週報紀錄',thesis:'學位論文',paper:'期刊論文',gate:'關卡決定',gatem:'關卡會議',gateadd:'關卡決定',integ:'整合建議',reading:'推薦文獻'};
+const TTL={conf:'研討會',attend:'參加紀錄',award:'得獎紀錄',event:'行事曆事項',sinfo:'基本資料',tpriv:'教師評估',sadv:'後續研究建議',plan:'研究計畫',ms:'里程碑',met:'關鍵指標',rep:'週報摘要',thesis:'學位論文',paper:'期刊論文',gate:'關卡決定',gatem:'關卡會議',gateadd:'關卡決定',integ:'整合建議',reading:'推薦文獻'};
 const LISTS={conf:()=>CONF(),attend:()=>ATT(),award:()=>AWD(),event:()=>EVT(),paper:()=>live('paper',BASE?.papers||D.papers),integ:()=>live('integ',BASE?.integration||D.integration),reading:()=>live('reading',BASE?.readings||D.readings)};
 let EDIT=null;
 function field([k,a,t,o],v){
@@ -287,15 +319,17 @@ function field([k,a,t,o],v){
 }
 const rowHTML=(sub,r={})=>`<div class="row">${sub.map(([k,a,t,o])=>t==='sel'?`<select data-k="${k}" aria-label="${a}">${o.map(x=>`<option value="${esc(x)}" ${String(r[k]??'')===x?'selected':''}>${esc(SL[x]??x)}</option>`).join('')}</select>`:t==='area'?`<textarea data-k="${k}" placeholder="${a}">${esc(r[k]??'')}</textarea>`:`<input data-k="${k}" type="${t==='date'?'date':'text'}" placeholder="${a}" value="${esc(r[k]??'')}" aria-label="${a}">`).join('')}<button type="button" class="btn ghost sm" data-delrow>✕</button></div>`;
 function openEdit(type,id,extra){
-  const fromList=LISTS[type]&&id?LISTS[type]().find(x=>x.id===id):null;
-  const cur=REC.find(r=>r.type===type&&r.key===id&&!LISTS[type])?.data||fromList||extra||{};
+  const fromList=LISTS[type]&&id&&type!=='reading'?LISTS[type]().find(x=>x.id===id):null;
+  const cur=AN.includes(type)?(view(type,id,extra).data||extra||{}):REC.find(r=>r.type===type&&r.key===id&&!LISTS[type])?.data||fromList||extra||{};
   EDIT={type,id:id||type.slice(0,2)+Date.now().toString(36),cur};
   $('#dlgT').textContent=(id?'編輯':'新增')+TTL[type];
   $('#dlgF').innerHTML=F[type].map(f=>field(f,cur[f[0]])).join('');
-  $('#dlgDel').style.display=id&&LISTS[type]||type==='sadv'&&id||type==='thesis'&&id?'':'none';
+  $('#dlgDel').style.display=id&&LISTS[type]||type==='sadv'&&id||type==='thesis'&&id||type==='rep'?'':'none';
+  const an=AN.includes(type);$('#dlgD').style.display=an?'':'none';$('#dlgS').textContent=an?'儲存並發布給學生':'儲存';
+  $('#dlgHint').textContent=an?'分析建議：「只存草稿」學生看不到，「儲存並發布」後學生才看得到。':'';
   $('#dlg').showModal();
 }
-async function saveEdit(del){
+async function saveEdit(del,draftOnly){
   const{type,id}=EDIT,fd=new FormData($('#dlgF')),d={};
   if(del){if(!window._delOk){window._delOk=1;$('#dlgDel').textContent='再按一次確認刪除';return}}
   window._delOk=0;$('#dlgDel').textContent='刪除';
@@ -305,7 +339,7 @@ async function saveEdit(del){
   if(type==='sadv'&&!del){d.sid=EDIT.cur.sid;d.date=EDIT.cur.date||iso(today())}
   if(type==='reading'&&!del&&d.week)d.week=iso(mon(pd(d.week)));
   if(type==='gateadd'){const sid=sidByName(d.student);if(!stu(sid)){toast('找不到這位同學');return}delete d.student;const ok=await save('gate',id+'|'+sid,d);if(ok){$('#dlg').close();applyOv();route(true)}return}
-  const ok=await save(type==='gatem'?'gate':type,id,del?{deleted:true}:d);
+  const ok=draftOnly?await save('draft',type+'|'+id,d):await save(type==='gatem'?'gate':type,id,del?{deleted:true}:d);
   if(ok){$('#dlg').close();applyOv();route(true)}
 }
 const eb=(type,id,label,extra)=>T()&&RSTATE==='ok'?`<button class="btn ghost sm" type="button" data-edit="${type}" data-id="${esc(id||'')}" ${extra?`data-extra="${esc(JSON.stringify(extra))}"`:''}>${label||'編輯'}</button>`:'';
@@ -395,13 +429,13 @@ function checkout(sid){
 }
 
 /* ---------- 總覽 ---------- */
-const hasData=s=>s.reports.length||s.plan;
+const hasData=s=>s.reports.length||s.plan||s.milestones.length;
 function msProg(s){const n=s.milestones.length,d=s.milestones.filter(x=>x.status==='done').length;return[d,n]}
 function curMs(s){return s.milestones.find(x=>x.status==='doing'||x.status==='gate'||x.status==='todo')}
 function card(s){
   const[d,n]=msProg(s),lr=lastRep(s),c=curMs(s);
   return `<a class="card" href="#s-${s.id}"><h3>${T()?`<i class="dot ${s._t.status}" title="${LBL[s._t.status][0]}"></i>`:''}${nm(s)}</h3>
-  <div class="tp">${tx(s.topic)}</div>${(()=>{const lv=(self(s)||T())?dueLight(s):'';return lv==='r'?`<p class="small" style="margin:-4px 0 8px"><span class="chip bad">${I('有逾期工作','Overdue')}</span></p>`:lv==='y'?`<p class="small" style="margin:-4px 0 8px"><span class="chip draft">${I('7 天內有工作到期','Due within 7 days')}</span></p>`:''})()}
+  <div class="tp">${s.topic?tx(s.topic):'—'}</div>${(()=>{const lv=(self(s)||T())?dueLight(s):'';return lv==='r'?`<p class="small" style="margin:-4px 0 8px"><span class="chip bad">${I('有逾期工作','Overdue')}</span></p>`:lv==='y'?`<p class="small" style="margin:-4px 0 8px"><span class="chip draft">${I('7 天內有工作到期','Due within 7 days')}</span></p>`:''})()}
   ${n?`<div class="small mute">${I('里程碑','Milestones')} ${d}/${n}</div><div class="pbar"><i style="width:${d/n*100}%"></i></div>`:''}
   <dl class="kv"><dt>${I('目前','Current')}</dt><dd>${c?tx(c.name):'—'}</dd><dt>${I('最新週報','Latest')}</dt><dd>${lr?`<span class="num">${md(lr)}</span>${EN?' (':'（'}${ago(lr)} ${I('天前','days ago')}${EN?')':'）'}`:I('尚無','None')}</dd></dl>
   ${T()?`<p class="small" style="margin:10px 0 0;color:var(--mute)">${esc(s._t.assess)}</p>`:''}</a>`;
@@ -428,6 +462,8 @@ function pOverview(){
   if(T()){
     h+=`<div class="tbox"><div class="lab">僅教師可見 Advisor only｜本月待決策 Decisions due</div><ul>${g?g.rows.filter(r=>!r.decision).map(r=>`<li><b>${nmPlain(r.student)}</b>：${esc(r.evidence)} → 建議「${esc(r.suggest)}」</li>`).join(''):''}</ul></div>`;
     h+=`<div class="tbox"><div class="lab">僅教師可見｜本週必讀進度 Required reading this week</div>${req.length?`<ul>${req.map(s=>{const w=weekDone(s.id);return`<li>${w.done?'✅':'⬜'} ${nm(s)}</li>`}).join('')}</ul>`:'<p class="small" style="margin:4px 0 0">尚未指定每週必讀的同學。告訴我名單即可設定。</p>'}${recNotice()}</div>`;
+    const pd2=D.students.map(s=>({s,n:pending(s).length})).filter(x=>x.n);const pr=D.readings.filter(r=>r.state!=='pub').length;
+    h+=`<div class="tbox"><div class="lab">僅教師可見｜待審閱的分析建議（學生還看不到）</div>${pd2.length||pr?`<ul>${pd2.map(x=>`<li><a href="#s-${x.s.id}">${nm(x.s)}</a>：${x.n} 項</li>`).join('')}${pr?`<li><a href="#literature">推薦文獻</a>：${pr} 篇</li>`:''}</ul>`:'<p class="small" style="margin:4px 0 0">都已發布</p>'}</div>`;
     const du=D.students.flatMap(s=>dues(s).filter(x=>!x.done&&x.left<=7).map(x=>({s,x})));
     h+=`<div class="tbox"><div class="lab">僅教師可見｜7 天內到期或逾期的工作 Due soon</div>${du.length?`<ul>${du.map(({s,x})=>`<li>${x.lv==='r'?'🔴':'🟡'} ${nm(s)}：${md(x.d)} ${esc(x.t)}</li>`).join('')}</ul>`:'<p class="small" style="margin:4px 0 0">沒有</p>'}</div>`;
     const co=D.students.map(s=>({s,c:checkout(s.id)})).filter(x=>x.c.self||x.c.ok);
@@ -451,10 +487,10 @@ function recCard(r,opts){
   const sid=ME.role==='student'?ME.sid:null;
   const mine=sid?rec(sid,'read',r.id):null,done=mine?.data?.done;
   let h=`<div class="card lit"><div class="small">${r.lab?`<span class="chip ok">${I('實驗室論文','Lab paper')}</span> `:''}${r.week===thisWeek()?`<span class="chip draft">${I('本週','This week')}</span> `:''}${opts.who?r.students.map(id=>`<span class="chip">${nmPlain(id)}</span>`).join(' '):''}</div>
-  <h3>${esc(r.title)}</h3><p class="small mute">${esc(r.source)}${r.link&&/^https:\/\/doi\.org\//.test(r.link)?` · <a href="${esc(r.link)}" target="_blank" rel="noopener">DOI ↗</a>`:''}</p>
+  ${stc(r.state)}<h3>${esc(r.title)}</h3><p class="small mute">${esc(r.source)}${r.link&&/^https:\/\/doi\.org\//.test(r.link)?` · <a href="${esc(r.link)}" target="_blank" rel="noopener">DOI ↗</a>`:''}</p>
   <p><b>${Li('為什麼推薦','Why')}</b><br>${tx(r.why)}</p><p><b>${Li('閱讀重點','Focus on')}</b><br>${tx(r.focus)}</p>`;
   if(sid)h+=`<label class="chk"><input type="checkbox" data-read="${esc(r.id)}" ${done?'checked':''} ${RSTATE!=='ok'?'disabled':''}> ${I('我已讀完','I have finished reading')}</label>${done?qForm(r.id,mine.data.a,mine.data.share):''}`;
-  if(T()){const st=r.students.map(id=>{const x=rec(id,'read',r.id);return`${x?.data?.done?'✅':'⬜'} ${nmPlain(id)}`}).join('　');h+=`<p class="small mute" style="margin-top:8px">${st}</p>${eb('reading',r.id)}`}
+  if(T()){const st=r.students.map(id=>{const x=rec(id,'read',r.id);return`${x?.data?.done?'✅':'⬜'} ${nmPlain(id)}`}).join('　');h+=`<p class="small mute" style="margin-top:8px">${st}</p>${eb('reading',r.id,'審閱／編輯',rdX(r))}`}
   return h+'</div>';
 }
 function noteCard(x){
@@ -472,7 +508,7 @@ function pStudent(s){
   const own=self(s),canSee=own||T();
   let h=`${own?'':`<p class="small"><a href="#students">← ${I('個人研究','Students')}</a></p>`}<h1>${EN?esc(s.en||s.name):esc(s.name)}${(s.alias||(s.en&&s.en!==s.name))&&!EN?`<span class="en" style="font-size:20px">${esc(s.alias||s.en)}</span>`:''}</h1>
   <p class="mute" style="margin:8px 0 0">${I('年級','Year')}${CO()}${TBD(s.degree)}${s.coAdvisor?`｜${I('共同指導','Co-advisor')}${CO()}${esc(s.coAdvisor)}`:''}${s.readingRequired?`｜<span class="chip draft">${I('每週必讀一篇','One required paper per week')}</span>`:''}</p>
-  <p style="margin:6px 0 0">${TBD(s.topic)}</p>${eb('sinfo',s.id,'編輯基本資料',{name:s.name,en:s.en||s.alias||'',lang:s.lang||'',degree:s.degree==='待補'?'':s.degree,coAdvisor:s.coAdvisor,topic:zhOf(s.topic)==='待補'?'':zhOf(s.topic),topicEn:s.topic?.en||'',readingRequired:!!s.readingRequired})}`;
+  <p style="margin:6px 0 0">${s.topic?TBD(s.topic):''}</p>${eb('sinfo',s.id,'編輯基本資料',{name:s.name,en:s.en||s.alias||'',lang:s.lang||'',degree:s.degree==='待補'?'':s.degree,coAdvisor:s.coAdvisor,readingRequired:!!s.readingRequired})}`;
   if(T()){const t=s._t;h+=`<div class="tbox"><div class="lab">僅教師可見 Advisor only　${eb('tpriv',s.id,'編輯教師評估',{status:t.status,assess:t.assess,discuss:t.discuss,risks:t.risks,note:t.note})}</div>
     <p style="margin:0"><i class="dot ${t.status}"></i> <b>${LBL[t.status].join(' ')}</b>　${esc(t.assess)}</p>
     ${t.discuss.length?`<p class="small" style="margin:10px 0 0"><b>建議討論</b></p><ul>${t.discuss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
@@ -481,23 +517,23 @@ function pStudent(s){
   if(own||T())h+=dueSection(s);
   const adv=REC.filter(r=>r.type==='sadv'&&r.data.sid===s.id).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
   if(adv.length||T())h+=`<h2>${Li('老師的後續研究建議','Advisor’s suggestions')} ${eb('sadv','', '＋ 新增建議',{sid:s.id})}</h2>`+(adv.length?`<ul class="rep">${adv.map(r=>`<li><span class="d">${md(r.data.date)}</span>${esc(r.data.text).replace(/\n/g,'<br>')} ${eb('sadv',r.key)}</li>`).join('')}</ul>`:empty('尚未新增建議。','No suggestions yet.'));
-  const planX={question:zhOf(s.plan?.question)||'',questionEn:s.plan?.question?.en||'',criteria:(s.plan?.criteria||[]).map(c=>({label:zhOf(c.label),target:zhOf(c.target),current:zhOf(c.current)})),outputs:(s.plan?.outputs||[]).map(zhOf).join(', '),draft:!!s.plan?.draft};
+  const st=s._st||{};
+  const planX={topic:zhOf(s.topic)||'',topicEn:s.topic?.en||'',question:zhOf(s.plan?.question)||'',questionEn:s.plan?.question?.en||'',criteria:(s.plan?.criteria||[]).map(c=>({label:zhOf(c.label),target:zhOf(c.target),current:zhOf(c.current)})),outputs:(s.plan?.outputs||[]).map(zhOf).join(', ')};
   const msX={items:s.milestones.map(m=>({name:zhOf(m.name),en:m.name?.en||'',status:m.status,due:m.due||'',actual:m.actual||''}))};
-  const repX={items:s.reports.map(r=>({date:r.date,summary:zhOf(r.summary),file:r.file}))};
-  if(!s.plan&&!s.reports.length&&!s.milestones.length){
-    h+=`<h2>${Li('研究計畫','Research plan')} ${eb('plan',s.id,'＋ 建立研究計畫',planX)} ${eb('ms',s.id,'＋ 建立里程碑',msX)}</h2>`+empty('尚無資料。週報上傳到 Drive 後，會擬定研究計畫草稿。','No data yet. A draft plan will be prepared once weekly reports are uploaded.');
-  }else{
-    const p=s.plan;
-    h+=`<div class="two"><div><h2>${Li('研究計畫','Research plan')} ${p?.draft?`<span class="chip draft">${I('草稿，待確認','Draft')}</span>`:''} ${eb('plan',s.id,'編輯',planX)}</h2>
-      <p style="margin:0 0 12px">${tx(p?.question)}</p>
-      <table class="tbl stack"><thead><tr><th>${I('成功標準','Criterion')}</th><th>${I('目標','Target')}</th><th>${I('目前','Current')}</th></tr></thead><tbody>${(p?.criteria||[]).map(c=>`<tr><td data-l="${I('成功標準','Criterion')}">${tx(c.label)}</td><td data-l="${I('目標','Target')}">${TBD(c.target)}</td><td data-l="${I('目前','Current')}">${tx(c.current)}</td></tr>`).join('')}</tbody></table>
-      <p class="small mute">${I('預計產出','Outputs')}${CO()}${(p?.outputs||[]).map(TBD).join('、')}</p></div>
-    <div><h2>${Li('里程碑','Milestones')} ${eb('ms',s.id,'編輯',msX)}</h2><ul class="ms">${s.milestones.map(m=>`<li class="${m.status}"><span class="ic"></span><span>${tx(m.name)}</span><span class="small mute">${m.actual?md(m.actual)+' '+I('完成','done'):I(...MSL[m.status])}${m.due&&m.status!=='done'?`<br>${I('截止','Due')} ${md(m.due)}`:''}</span></li>`).join('')}</ul></div></div>`;
-    h+=`<h2>${Li('關鍵指標','Key metrics')}</h2>`+(s.metrics.length?`<div class="cards">${s.metrics.map((m,i)=>`<div class="card"><h3 style="font-size:16px">${esc(m.name)}</h3><div class="fig" data-chart="${s.id}:${i}"><svg></svg></div>
-      <div class="legend"><span><i style="background:var(--co)"></i>${I('實際','Actual')}</span>${m.target!=null?`<span><i style="background:var(--g)"></i>${I('目標','Target')} ${m.target}${esc(m.unit)}</span>`:`<span>${I('目標待訂','Target TBD')}</span>`}</div></div>`).join('')}</div>`:empty('尚無可追蹤的量化指標。','No quantitative metric yet.'));
-    h+=`<h2>${Li('週報紀錄','Weekly reports')} ${eb('rep',s.id,'編輯',repX)}</h2><ul class="rep">${[...s.reports].reverse().map(r=>`<li><span class="d">${md(r.date)}</span>${tx(r.summary)}<div class="small mute" style="margin-top:4px">${r.ms?`<span class="chip">${I('推進','Advanced')}${CO()}${tx(r.ms)}</span> `:''}${esc(r.file)}</div></li>`).join('')}</ul>`;
-    h+=`<h2>${Li('決策紀錄','Decisions')}</h2>`+(s.decisions.length?`<ul>${s.decisions.map(d=>`<li><b>${esc(d.month)}</b>：${tx(d.decision)}${d.conditions?'；'+I('下月條件','Next')+'：'+tx(d.conditions):''}</li>`).join('')}</ul>`:empty('尚無關卡會議決定。','No gate decisions yet.'));
-  }
+  const metX={items:s.metrics.map(m=>({name:m.name,unit:m.unit,target:m.target??'',points:m.points.map(p=>p[0]+'='+p[1]).join(', ')}))};
+  const reps=T()?s.reports.filter(r=>r.summary||r.state):s.reports.filter(r=>r.summary);
+  const pend=T()?pending(s).length:0;
+  if(pend)h+=`<div class="notice">此頁有 <b>${pend}</b> 項分析建議尚未發布，學生看不到。<button class="btn sm" type="button" data-puball="${s.id}" ${RSTATE!=='ok'?'disabled':''}>全部照目前內容發布</button></div>`;
+  const p=s.plan;
+  h+=`<div class="two"><div><h2>${Li('研究計畫','Research plan')} ${stc(st.plan)} ${eb('plan',s.id,p||s.topic?'審閱／編輯':'＋ 建立',planX)}</h2>
+    ${p?`<p style="margin:0 0 12px">${tx(p.question)}</p>
+    <table class="tbl stack"><thead><tr><th>${I('成功標準','Criterion')}</th><th>${I('目標','Target')}</th><th>${I('目前','Current')}</th></tr></thead><tbody>${(p.criteria||[]).map(c=>`<tr><td data-l="${I('成功標準','Criterion')}">${tx(c.label)}</td><td data-l="${I('目標','Target')}">${TBD(c.target)}</td><td data-l="${I('目前','Current')}">${tx(c.current)}</td></tr>`).join('')}</tbody></table>
+    <p class="small mute">${I('預計產出','Outputs')}${CO()}${(p.outputs||[]).map(TBD).join('、')}</p>`:empty('研究計畫尚未發布。','The research plan has not been published yet.')}</div>
+  <div><h2>${Li('里程碑','Milestones')} ${stc(st.ms)} ${eb('ms',s.id,s.milestones.length?'審閱／編輯':'＋ 建立',msX)}</h2>${s.milestones.length?`<ul class="ms">${s.milestones.map(m=>`<li class="${m.status}"><span class="ic"></span><span>${tx(m.name)}</span><span class="small mute">${m.actual?md(m.actual)+' '+I('完成','done'):I(...MSL[m.status])}${m.due&&m.status!=='done'?`<br>${I('截止','Due')} ${md(m.due)}`:''}</span></li>`).join('')}</ul>`:empty('尚無里程碑。','No milestones yet.')}</div></div>`;
+  h+=`<h2>${Li('關鍵指標','Key metrics')} ${stc(st.met)} ${eb('met',s.id,s.metrics.length?'審閱／編輯':'＋ 建立',metX)}</h2>`+(s.metrics.length?`<div class="cards">${s.metrics.map((m,i)=>`<div class="card"><h3 style="font-size:16px">${esc(m.name)}</h3><div class="fig" data-chart="${s.id}:${i}"><svg></svg></div>
+    <div class="legend"><span><i style="background:var(--co)"></i>${I('實際','Actual')}</span>${m.target!=null?`<span><i style="background:var(--g)"></i>${I('目標','Target')} ${m.target}${esc(m.unit)}</span>`:`<span>${I('目標待訂','Target TBD')}</span>`}</div></div>`).join('')}</div>`:empty('尚無可追蹤的量化指標。','No quantitative metric yet.'));
+  h+=`<h2>${Li('週報紀錄','Weekly reports')}</h2>`+(reps.length?`<ul class="rep">${[...reps].reverse().map(r=>`<li><span class="d">${md(r.date)}</span>${stc(r.state)} ${r.summary?tx(r.summary):'<span class="mute">（尚無摘要）</span>'} ${eb('rep',s.id+'|'+r.date,'審閱／編輯',{summary:zhOf(r.summary)||'',summaryEn:r.summary?.en||'',ms:zhOf(r.ms)||'',file:r.file})}<div class="small mute" style="margin-top:4px">${r.ms?`<span class="chip">${I('推進','Advanced')}${CO()}${tx(r.ms)}</span> `:''}${esc(r.file)}</div></li>`).join('')}</ul>`:empty(s.reports.length?'週報摘要尚未發布。':'尚無週報。',s.reports.length?'Report summaries have not been published yet.':'No weekly reports yet.'));
+  h+=`<h2>${Li('決策紀錄','Decisions')}</h2>`+(s.decisions.length?`<ul>${s.decisions.map(d=>`<li><b>${esc(d.month)}</b>：${tx(d.decision)}${d.conditions?'；'+I('下月條件','Next')+'：'+tx(d.conditions):''}</li>`).join('')}</ul>`:empty('尚無關卡會議決定。','No gate decisions yet.'));
   const recs=readsFor(s.id);
   h+=`<h2>${Li('推薦閱讀','Recommended reading')}</h2>${own?recNotice():''}`+(recs.length?`<div class="cards">${recs.map(r=>recCard(r,{})).join('')}</div>`:empty('目前沒有推薦文獻。','No recommendations yet.'));
   if(own)h+=ownForm();
@@ -531,7 +567,7 @@ function pLit(){
   const wk=thisWeek(),cur=D.readings.filter(r=>r.week===wk),old=D.readings.filter(r=>r.week!==wk);
   const N=notesOf(),who=[...new Set(N.map(n=>n.sid))];
   let h=`<h1>${L('文獻','Literature')}</h1><p class="mute">${L('每週依各人進度推薦文獻。讀完後勾選並回答問題；指定的同學每週須完成一篇，其他同學歡迎自選閱讀並分享。','Papers are recommended weekly based on each student’s progress. Tick when finished and answer the questions. Designated students complete one paper per week; others are welcome to add and share their own reading.')}</p>${recNotice()}
-  <h2>${Li('本週推薦','This week')} ${eb('reading','','＋ 新增推薦文獻',{week:thisWeek()})}</h2>${cur.length?`<div class="cards">${cur.map(r=>recCard(r,{who:true})).join('')}</div>`:empty('本週尚未更新推薦文獻。','No recommendations yet this week.')}`;
+  <h2>${Li('本週推薦','This week')} ${eb('reading','','＋ 新增推薦文獻',{week:thisWeek()})} ${T()&&RSTATE==='ok'&&D.readings.some(r=>r.state!=='pub')?`<button class="btn sm" type="button" data-publit>發布所有未發布的推薦（${D.readings.filter(r=>r.state!=='pub').length}）</button>`:''}</h2>${cur.length?`<div class="cards">${cur.map(r=>recCard(r,{who:true})).join('')}</div>`:empty('本週尚未更新推薦文獻。','No recommendations yet this week.')}`;
   if(ME.role==='student')h+=ownForm();
   if(old.length)h+=`<h2>${Li('過去推薦','Earlier recommendations')}</h2><div class="cards">${old.map(r=>recCard(r,{who:true})).join('')}</div>`;
   h+=`<h2>${Li('閱讀心得','Reading notes')}</h2>`+(N.length?`<p style="margin:0 0 10px"><label class="small mute" for="nf">${I('篩選','Filter')} </label><select class="f" id="nf"><option value="">${I('全部','All')}</option>${who.map(id=>`<option value="${esc(id)}">${nmPlain(id)}</option>`).join('')}</select></p><div class="cards" id="nl">${N.map(noteCard).join('')}</div>`:empty('還沒有分享的閱讀心得。','No shared reading notes yet.'));
@@ -635,6 +671,8 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('click',e=>{const ar=e.target.closest('[data-addrow]');if(ar){const k=ar.dataset.addrow,sub=F[EDIT.type].find(f=>f[0]===k)[3];ar.insertAdjacentHTML('beforebegin',rowHTML(sub));return}
   const dr=e.target.closest('[data-delrow]');if(dr){dr.closest('.row').remove();return}
+  const pa=e.target.closest('[data-puball]');if(pa){pa.disabled=true;publishMany(pending(stu(pa.dataset.puball)));return}
+  if(e.target.closest('[data-publit]')){e.target.disabled=true;publishMany(D.readings.filter(r=>r.state!=='pub').map(r=>['reading',r.id,rdX(r)]));return}
   const b=e.target.closest('[data-edit]');if(!b)return;openEdit(b.dataset.edit,b.dataset.id||'',b.dataset.extra?JSON.parse(b.dataset.extra):null)});
 document.addEventListener('submit',async e=>{
   const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
@@ -673,7 +711,7 @@ function network(box){
 }
 
 /* ---------- 登入 ---------- */
-$('#dlgS').addEventListener('click',()=>saveEdit(false));$('#dlgDel').addEventListener('click',()=>saveEdit(true));$('#dlgX').addEventListener('click',()=>$('#dlg').close());
+$('#dlgS').addEventListener('click',()=>saveEdit(false));$('#dlgD').addEventListener('click',()=>saveEdit(false,true));$('#dlgDel').addEventListener('click',()=>saveEdit(true));$('#dlgX').addEventListener('click',()=>$('#dlg').close());
 const zhOf=v=>v&&typeof v==='object'?v.zh:v;
 function show(res,code){
   D=res.data;ME=res.me;CODE=code;BASE=null;
@@ -683,7 +721,7 @@ function show(res,code){
   $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
   $('#role').textContent=T()?'教師 Advisor':(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
-  $('#login').style.display='none';$('#app').style.display='block';route();loadRec();
+  applyOv();$('#login').style.display='none';$('#app').style.display='block';route();loadRec();
 }
 $('#lform').addEventListener('submit',async e=>{
   e.preventDefault();const code=$('#code').value.trim();if(!code){$('#lerr').textContent='請輸入登入碼 Please enter the code';return}
