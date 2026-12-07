@@ -439,10 +439,11 @@ const T=()=>ME.role==='teacher';
 const self=s=>ME.role==='student'&&ME.sid===s.id;
 /* ---------- 小主管：老師在名冊頁勾選，mentor 紀錄 key 為被帶的同學 ---------- */
 const mentorsOf=sid=>REC.find(r=>r.type==='mentor'&&r.key===sid)?.data?.mentors||[];
+const OWNER=()=>T()&&ME.by==='teacher';
 const MLIST=()=>REC.find(r=>r.type==='mentor'&&r.key==='_list')?.data?.ids||[];
 const mentee=s=>ME.role==='student'&&mentorsOf(s.id).includes(ME.sid);
 const myMentees=()=>ME.role==='student'?D.students.filter(s=>mentorsOf(s.id).includes(ME.sid)):[];
-const whoName=id=>{if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x)return id==='teacher'?I('黃老師','Prof. Huang'):esc(id);return esc(EN?x.en:x.name+(id==='teacher'?'老師':''))};
+const whoName=id=>{if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x)return id==='teacher'?I('黃老師','Prof. Huang'):esc(id);return esc(EN?x.en:x.name)};
 const lastRep=s=>s.reports.length?s.reports[s.reports.length-1].date:null;
 const empty=(a,b)=>`<div class="empty">${L(a,b)}</div>`;
 const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s.en&&s.en!==s.name?s.en:'');return sub?`${esc(s.name)}<span class="ei">${esc(sub)}</span>`:esc(s.name)};
@@ -771,9 +772,9 @@ function pCal(){
 }
 function mentorPanel(){
   const ms=MLIST().filter(stu);
-  let h=`<h2>${Li('小主管設定','Mentors')} ${eb('mlist','_list','設定小主管名單',{ids:ms})}</h2><p class="small mute" style="margin:0 0 8px">勾選後立即生效：小主管可以給被帶同學的每週回饋、編輯研究工作項目與日期、看到老師評估（您在網站上存過的）、確認離校檢核。</p>`;
+  let h=`<h2>${Li('小主管設定','Mentors')} ${OWNER()?eb('mlist','_list','設定小主管名單',{ids:ms}):''}</h2><p class="small mute" style="margin:0 0 8px">${OWNER()?'':'<b>權限設定只有 Yu-Ching Huang 可以修改，共同管理者只能檢視。</b><br>'}勾選後立即生效：小主管可以給被帶同學的每週回饋、編輯研究工作項目與日期、看到老師評估（您在網站上存過的）、確認離校檢核。</p>`;
   if(!ms.length)return h+empty('尚未設定小主管。','No mentors yet.');
-  return h+`<div class="scroll"><table class="tbl"><thead><tr><th>同學</th>${ms.map(m=>`<th>${nmPlain(m)}</th>`).join('')}</tr></thead><tbody>${D.students.filter(s=>!ms.includes(s.id)||ms.length>1).map(s=>`<tr><td>${nmPlain(s.id)}</td>${ms.map(m=>m===s.id?'<td></td>':`<td><input type="checkbox" data-mt="${s.id}" data-m="${m}" ${mentorsOf(s.id).includes(m)?'checked':''} ${RSTATE!=='ok'?'disabled':''} aria-label="${nmPlain(m)} 帶 ${nmPlain(s.id)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return h+`<div class="scroll"><table class="tbl"><thead><tr><th>同學</th>${ms.map(m=>`<th>${nmPlain(m)}</th>`).join('')}</tr></thead><tbody>${D.students.filter(s=>!ms.includes(s.id)||ms.length>1).map(s=>`<tr><td>${nmPlain(s.id)}</td>${ms.map(m=>m===s.id?'<td></td>':`<td><input type="checkbox" data-mt="${s.id}" data-m="${m}" ${mentorsOf(s.id).includes(m)?'checked':''} ${RSTATE!=='ok'||!OWNER()?'disabled':''} aria-label="${nmPlain(m)} 帶 ${nmPlain(s.id)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function pRoster(){
   return (T()?mentorPanel()+'<h2>名冊</h2>':'')+`<h1>${L('名冊','Roster')}</h1><table class="tbl stack"><thead><tr><th>${I('姓名','Name')}</th><th>${I('年級','Year')}</th><th>${I('共同指導','Co-advisor')}</th><th>${I('研究主題','Topic')}</th><th>${I('每週必讀','Weekly reading')}</th><th>${I('週報','Reports')}</th></tr></thead><tbody>${D.students.map(s=>{const lr=lastRep(s);return`<tr><td data-l="${I('姓名','Name')}"><a href="#s-${s.id}">${nm(s)}</a></td><td data-l="${I('年級','Year')}">${TBD(s.degree)}</td><td data-l="${I('共同指導','Co-advisor')}">${esc(s.coAdvisor)}</td><td data-l="${I('研究主題','Topic')}">${TBD(s.topic)}</td><td data-l="${I('每週必讀','Weekly reading')}">${s.readingRequired?I('是','Yes'):'—'}</td><td data-l="${I('週報','Reports')}">${s.reports.length}${lr?'，'+I('最新','latest')+' '+md(lr):''}</td></tr>`}).join('')}</tbody></table>`;
@@ -853,7 +854,7 @@ function show(res,code){
   EN=ME.role==='student'&&stu(ME.sid)?.lang==='en';
   document.documentElement.lang=EN?'en':'zh-Hant';
   $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
-  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':'教師 Advisor'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
+  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':(D.meta.staff?.teacher?.name||'Yu-Ching Huang')+' · Manager'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
   applyOv();$('#login').style.display='none';$('#app').style.display='block';route();loadRec();
 }
