@@ -129,6 +129,7 @@ a.card:hover{border-color:var(--co)}
 .wk li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
 .fb{background:var(--zone);border-radius:8px;padding:8px 10px;margin:6px 0 0}
 .fbf{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.fbf textarea{flex:1;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--bg);color:var(--ink)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.vgrid label{display:flex;gap:6px;align-items:center}
 .sec{border-bottom:1px solid var(--line)}
 .sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:14px 0;min-height:44px}
 .sec>summary::-webkit-details-marker{display:none}
@@ -213,26 +214,22 @@ const MSL={done:['完成','Done'],doing:['進行中','In progress'],todo:['未�
 const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const getJ=async f=>{const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw new Error('load');return r.json()};
 async function open(rawKey,p){const k=await crypto.subtle.importKey('raw',rawKey,'AES-GCM',false,['decrypt']);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(p.iv)},k,ub(p.ct))))}
+const API='https://script.google.com/macros/s/AKfycbzr_3In_Zaw_eS8s6srLAr9z_ARGlxmqmapDS4JsI9VQGC-vncGfDc1nCugeuG0piCwPw/exec';
+/* 登入：登入碼送到紀錄後端驗證，後端只回傳這個人有權限看的資料 */
 async function login(code){
-  const K=await getJ('data/keys.json');
-  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveBits']);
-  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub(K.salt),iterations:K.iter,hash:'SHA-256'},base,512));
-  const id=[...bits.slice(0,16)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const slot=K.slots[id];if(!slot)return null;
-  const w=await open(bits.slice(32,64),slot);
-  const data=w.role==='teacher'?await open(ub(w.t),await getJ('data/teacher.json')):await open(ub(w.s),await getJ('data/lab.json'));
-  return{data,me:{role:w.role,sid:w.sid||'teacher',by:w.by||'teacher'}};
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'list',code})});
+  const j=await r.json();
+  if(!j.ok){if(j.error==='unauthorized')return null;throw new Error(j.error||'fail')}
+  return{data:j.data,rows:j.rows,me:{role:j.me.role,sid:j.me.sid||'teacher',by:j.me.by||'teacher'}};
 }
 const ss={get(){try{return sessionStorage.getItem('foem-c')}catch(e){return null}},set(v){try{v?sessionStorage.setItem('foem-c',v):sessionStorage.removeItem('foem-c')}catch(e){}}};
 
 /* ---------- 紀錄後端（勾選、心得、離校檢核） ---------- */
 async function api(q){
-  if(!D.meta.api)throw new Error('off');
-  const r=await fetch(D.meta.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...q,code:CODE})});
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...q,code:CODE})});
   const j=await r.json();if(!j.ok)throw new Error(j.error||'fail');return j;
 }
 async function loadRec(){
-  if(!D.meta.api){RSTATE='off';return}
   RSTATE='loading';
   try{const j=await api({action:'list'});REC=j.rows;RSTATE='ok';applyOv()}catch(e){RSTATE='err'}
   route(true);
@@ -447,7 +444,7 @@ const whoName=id=>{if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];
 const lastRep=s=>s.reports.length?s.reports[s.reports.length-1].date:null;
 const empty=(a,b)=>`<div class="empty">${L(a,b)}</div>`;
 const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s.en&&s.en!==s.name?s.en:'');return sub?`${esc(s.name)}<span class="ei">${esc(sub)}</span>`:esc(s.name)};
-const nmPlain=id=>{const s=stu(id);return s?esc(EN&&s.en?s.en:s.name):esc(id)};
+const nmPlain=id=>{const s=stu(id)||D.names?.[id];return s?esc(EN&&s.en?s.en:s.name):esc(id)};
 
 /* ---------- 導覽 ---------- */
 const PAGES=[['overview','總覽','Overview'],['students','個人研究','Students'],['literature','文獻','Literature'],['integration','整合建議','Synergies'],['gates','關卡會議','Gate reviews'],['conferences','研討會','Conferences'],['papers','期刊投稿','Papers'],['thesis','學位論文','Thesis'],['calendar','行事曆','Calendar'],['roster','名冊','Roster']];
@@ -770,6 +767,18 @@ function pCal(){
     h+=`<li><span class="d">${md(e.d)}${e.end?'–'+md(e.end):''}</span><span class="chip ${e.kind==='due'?'draft':e.kind==='event'?'ok':''}">${e.kind==='due'?I('截止','Deadline'):e.kind==='event'?I('事項','Event'):I('研討會','Conference')}</span> ${esc(e.t)}${a>=0&&a<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}${e.note?`<div class="small mute">${esc(e.note)}</div>`:''} ${e.id?eb('event',e.id):`<a class="small" href="#${e.go}">${I('查看','View')}</a>`}</li>`});
   return h+'</ul>';
 }
+/* ---------- 檢視權限：主持人勾選每個人可以看到哪些同學 ---------- */
+const visSee=v=>REC.find(r=>r.type==='vis'&&r.key===v)?.data?.see||[];
+function visPanel(){
+  if(!OWNER())return'';
+  const staff=Object.entries(D.meta.staff||{}).filter(([k])=>k!=='teacher').map(([k,x])=>({id:k,name:x.name,staff:1}));
+  const viewers=[...staff,...D.students.map(s=>({id:s.id,name:nmPlain(s.id)}))];
+  const grid=v=>`<div class="vgrid">${D.students.map(s=>{const self=s.id===v.id,men=mentorsOf(s.id).includes(v.id);return`<label class="small"><input type="checkbox" data-vis="${v.id}" data-see="${s.id}" ${self||men?'checked disabled':visSee(v.id).includes(s.id)?'checked':''} ${RSTATE!=='ok'?'disabled':''}> ${nmPlain(s.id)}${self?'（本人）':men?'（帶領）':''}</label>`}).join('')}</div>
+    <p style="margin:6px 0 0"><button class="btn ghost sm" type="button" data-visall="${v.id}">全選</button> <button class="btn ghost sm" type="button" data-visnone="${v.id}">全部取消</button></p>`;
+  return `<h2>${Li('檢視權限','Who can see whom')}</h2><p class="small mute" style="margin:0 0 8px">只有您能設定。學生預設只看得到自己，共同管理者預設誰都看不到；勾選後立即生效。小主管自動看得到他帶的同學。共用頁面（期刊投稿、學位論文、整合建議、關卡會議）也只會列出看得到的同學；研討會與行事曆維持全實驗室共用。</p>
+  <div class="vlist">${viewers.map(v=>{const n=v.staff?visSee(v.id).length:new Set([...visSee(v.id),...D.students.filter(s=>mentorsOf(s.id).includes(v.id)).map(s=>s.id)]).size;
+    const k='vis:'+v.id;return`<details class="sec" data-sec="${k}" ${OPEN[k]?'open':''}><summary><h2 style="font-size:16px">${esc(v.name)}${v.staff?' <span class="chip">Co-manager</span>':''}</h2><span class="meta">${v.staff?`可看 ${n} 位同學`:`本人${n?` ＋ ${n} 位`:''}`}</span></summary><div class="secb">${grid(v)}</div></details>`}).join('')}</div>`;
+}
 function mentorPanel(){
   const ms=MLIST().filter(stu);
   let h=`<h2>${Li('小主管設定','Mentors')} ${OWNER()?eb('mlist','_list','設定小主管名單',{ids:ms}):''}</h2><p class="small mute" style="margin:0 0 8px">${OWNER()?'':'<b>權限設定只有 Yu-Ching Huang 可以修改，共同管理者只能檢視。</b><br>'}勾選後立即生效：小主管可以給被帶同學的每週回饋、編輯研究工作項目與日期、看到老師評估（您在網站上存過的）、確認離校檢核。</p>`;
@@ -777,7 +786,7 @@ function mentorPanel(){
   return h+`<div class="scroll"><table class="tbl"><thead><tr><th>同學</th>${ms.map(m=>`<th>${nmPlain(m)}</th>`).join('')}</tr></thead><tbody>${D.students.filter(s=>!ms.includes(s.id)||ms.length>1).map(s=>`<tr><td>${nmPlain(s.id)}</td>${ms.map(m=>m===s.id?'<td></td>':`<td><input type="checkbox" data-mt="${s.id}" data-m="${m}" ${mentorsOf(s.id).includes(m)?'checked':''} ${RSTATE!=='ok'||!OWNER()?'disabled':''} aria-label="${nmPlain(m)} 帶 ${nmPlain(s.id)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function pRoster(){
-  return (T()?mentorPanel()+'<h2>名冊</h2>':'')+`<h1>${L('名冊','Roster')}</h1><table class="tbl stack"><thead><tr><th>${I('姓名','Name')}</th><th>${I('年級','Year')}</th><th>${I('共同指導','Co-advisor')}</th><th>${I('研究主題','Topic')}</th><th>${I('每週必讀','Weekly reading')}</th><th>${I('週報','Reports')}</th></tr></thead><tbody>${D.students.map(s=>{const lr=lastRep(s);return`<tr><td data-l="${I('姓名','Name')}"><a href="#s-${s.id}">${nm(s)}</a></td><td data-l="${I('年級','Year')}">${TBD(s.degree)}</td><td data-l="${I('共同指導','Co-advisor')}">${esc(s.coAdvisor)}</td><td data-l="${I('研究主題','Topic')}">${TBD(s.topic)}</td><td data-l="${I('每週必讀','Weekly reading')}">${s.readingRequired?I('是','Yes'):'—'}</td><td data-l="${I('週報','Reports')}">${s.reports.length}${lr?'，'+I('最新','latest')+' '+md(lr):''}</td></tr>`}).join('')}</tbody></table>`;
+  return (OWNER()?visPanel():'')+(T()?mentorPanel()+'<h2>名冊</h2>':'')+`<h1>${L('名冊','Roster')}</h1><table class="tbl stack"><thead><tr><th>${I('姓名','Name')}</th><th>${I('年級','Year')}</th><th>${I('共同指導','Co-advisor')}</th><th>${I('研究主題','Topic')}</th><th>${I('每週必讀','Weekly reading')}</th><th>${I('週報','Reports')}</th></tr></thead><tbody>${D.students.map(s=>{const lr=lastRep(s);return`<tr><td data-l="${I('姓名','Name')}"><a href="#s-${s.id}">${nm(s)}</a></td><td data-l="${I('年級','Year')}">${TBD(s.degree)}</td><td data-l="${I('共同指導','Co-advisor')}">${esc(s.coAdvisor)}</td><td data-l="${I('研究主題','Topic')}">${TBD(s.topic)}</td><td data-l="${I('每週必讀','Weekly reading')}">${s.readingRequired?I('是','Yes'):'—'}</td><td data-l="${I('週報','Reports')}">${s.reports.length}${lr?'，'+I('最新','latest')+' '+md(lr):''}</td></tr>`}).join('')}</tbody></table>`;
 }
 
 /* ---------- 互動與圖 ---------- */
@@ -790,6 +799,7 @@ function after(){
 }
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.dataset.vis){const v=t.dataset.vis,cur=visSee(v).filter(x=>x!==t.dataset.see);if(t.checked)cur.push(t.dataset.see);t.disabled=true;await save('vis',v,{see:cur});route(true);return}
   if(t.dataset.mt){const sid=t.dataset.mt,m=t.dataset.m,cur=mentorsOf(sid).filter(x=>x!==m);if(t.checked)cur.push(m);t.disabled=true;await save('mentor',sid,{mentors:cur});route(true);return}
   if(t.name==='week'&&t.closest('[data-selfform]')){const d=REC.find(r=>r.type==='self'&&r.sid===ME.sid&&r.key===t.value)?.data||{};WQ.forEach(q=>t.form.querySelector(`[name=${q[0]}]`).value=d[q[0]]||'');return}
   if(t.dataset.read){const old=rec(ME.sid,'read',t.dataset.read)?.data||{};t.disabled=true;await save('read',t.dataset.read,{...old,done:t.checked,share:old.share!==false});route(true)}
@@ -801,7 +811,8 @@ document.addEventListener('change',async e=>{
     route(true)}
 });
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
-document.addEventListener('click',e=>{if(e.target.closest('summary button'))e.preventDefault();const ar=e.target.closest('[data-addrow]');if(ar){const k=ar.dataset.addrow,sub=F[EDIT.type].find(f=>f[0]===k)[3];ar.insertAdjacentHTML('beforebegin',rowHTML(sub));return}
+document.addEventListener('click',async e=>{if(e.target.closest('summary button'))e.preventDefault();
+  const va=e.target.closest('[data-visall],[data-visnone]');if(va){const v=va.dataset.visall||va.dataset.visnone;va.disabled=true;await save('vis',v,{see:va.dataset.visall?D.students.map(s=>s.id).filter(x=>x!==v):[]});route(true);return}const ar=e.target.closest('[data-addrow]');if(ar){const k=ar.dataset.addrow,sub=F[EDIT.type].find(f=>f[0]===k)[3];ar.insertAdjacentHTML('beforebegin',rowHTML(sub));return}
   const dr=e.target.closest('[data-delrow]');if(dr){dr.closest('.row').remove();return}
   const pa=e.target.closest('[data-puball]');if(pa){pa.disabled=true;publishMany(pending(stu(pa.dataset.puball)));return}
   if(e.target.closest('[data-publit]')){e.target.disabled=true;publishMany(D.readings.filter(r=>r.state!=='pub').map(r=>['reading',r.id,rdX(r)]));return}
@@ -856,7 +867,7 @@ function show(res,code){
   $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
   $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':(D.meta.staff?.teacher?.name||'Yu-Ching Huang')+' · Manager'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
-  applyOv();$('#login').style.display='none';$('#app').style.display='block';route();loadRec();
+  REC=res.rows||[];RSTATE='ok';applyOv();$('#login').style.display='none';$('#app').style.display='block';route();
 }
 $('#lform').addEventListener('submit',async e=>{
   e.preventDefault();const code=$('#code').value.trim();if(!code){$('#lerr').textContent='請輸入登入碼 Please enter the code';return}
