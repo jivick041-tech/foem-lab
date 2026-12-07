@@ -443,7 +443,8 @@ function card(s){
 function miniList(list){return `<div class="mini">${list.map(s=>`<a href="#s-${s.id}">${T()?`<i class="dot ${s._t.status}"></i>`:''}<span>${nm(s)}</span></a>`).join('')}</div>`}
 function subGrid(){
   const ds=D.students.flatMap(s=>s.reports.map(r=>r.date)).sort();if(!ds.length)return'';
-  const W=[];for(let w=mon(pd(ds[0]));w<=today();w=new Date(w.getFullYear(),w.getMonth(),w.getDate()+7))W.push(w);
+  const st=new Date(today().getFullYear(),today().getMonth()-3,1),d0=pd(ds[0])>st?pd(ds[0]):st;
+  const W=[];for(let w=mon(d0);w<=today();w=new Date(w.getFullYear(),w.getMonth(),w.getDate()+7))W.push(w);
   let last=-1,h='<tr><th></th>'+W.map(w=>{const t=w.getMonth()!==last?(w.getMonth()+1)+(EN?'':'月'):'';last=w.getMonth();return`<th>${t}</th>`}).join('')+'</tr>';
   D.students.forEach(s=>{const c={};s.reports.forEach(r=>{const k=mon(pd(r.date)).getTime();c[k]=(c[k]||0)+1});
     h+=`<tr><th class="nm">${nmPlain(s.id)}</th>`+W.map(w=>{const n=c[w.getTime()]||0;return`<td class="${n>1?'on2':n?'on':''}" title="${(w.getMonth()+1)+'/'+w.getDate()}：${n}">${n>1?n:''}</td>`}).join('')+'</tr>'});
