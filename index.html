@@ -221,7 +221,7 @@ async function login(code){
   const slot=K.slots[id];if(!slot)return null;
   const w=await open(bits.slice(32,64),slot);
   const data=w.role==='teacher'?await open(ub(w.t),await getJ('data/teacher.json')):await open(ub(w.s),await getJ('data/lab.json'));
-  return{data,me:{role:w.role,sid:w.sid||'teacher'}};
+  return{data,me:{role:w.role,sid:w.sid||'teacher',by:w.by||'teacher'}};
 }
 const ss={get(){try{return sessionStorage.getItem('foem-c')}catch(e){return null}},set(v){try{v?sessionStorage.setItem('foem-c',v):sessionStorage.removeItem('foem-c')}catch(e){}}};
 
@@ -442,7 +442,7 @@ const mentorsOf=sid=>REC.find(r=>r.type==='mentor'&&r.key===sid)?.data?.mentors|
 const MLIST=()=>REC.find(r=>r.type==='mentor'&&r.key==='_list')?.data?.ids||[];
 const mentee=s=>ME.role==='student'&&mentorsOf(s.id).includes(ME.sid);
 const myMentees=()=>ME.role==='student'?D.students.filter(s=>mentorsOf(s.id).includes(ME.sid)):[];
-const whoName=sid=>sid==='teacher'?I('黃老師','Prof. Huang'):nmPlain(sid);
+const whoName=id=>{if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x)return id==='teacher'?I('黃老師','Prof. Huang'):esc(id);return esc(EN?x.en:x.name+(id==='teacher'?'老師':''))};
 const lastRep=s=>s.reports.length?s.reports[s.reports.length-1].date:null;
 const empty=(a,b)=>`<div class="empty">${L(a,b)}</div>`;
 const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s.en&&s.en!==s.name?s.en:'');return sub?`${esc(s.name)}<span class="ei">${esc(sub)}</span>`:esc(s.name)};
@@ -589,7 +589,7 @@ function projCard(s,p){
   return `<details class="proj ${p.status}" data-sec="${esc(k)}" ${op?'open':''}><summary>
     <span class="pt"><b>${tx(bi(p.title,p.titleEn))}</b>${cur?`<span class="small mute">${I('目前','Now')}${CO()}${esc(EN&&cur.en?cur.en:cur.name)}</span>`:''}</span>
     <span class="pm"><span class="chip ${p.status==='done'?'ok':p.status==='hold'?'draft':''}">${I(...PSL[p.status]||PSL.doing)}</span> ${stc(p.state)} <span class="num small">${d}/${n}</span><span class="pbar"><i style="width:${n?d/n*100:0}%"></i></span></span></summary>
-    <div class="pb">${eb('proj',p.key,'審閱／編輯',projX(p))}${ebx(mentee(s),'projm',p.key,I('編輯工作項目與日期','Edit tasks & dates'),projX(p))}${p._by?`<span class="small mute"> ${I('最後由','Last edited by')} ${nmPlain(p._by)} ${I('更新','')}</span>`:''}
+    <div class="pb">${eb('proj',p.key,'審閱／編輯',projX(p))}${ebx(mentee(s),'projm',p.key,I('編輯工作項目與日期','Edit tasks & dates'),projX(p))}${p._by?`<span class="small mute"> ${I('最後由','Last edited by')} ${whoName(p._by)} ${I('更新','')}</span>`:''}
     <h4>${Li('工作目標','Goal')}</h4><p>${tx(bi(p.goal,p.goalEn))||'<span class="mute">—</span>'}</p>
     <h4>${Li('工作項目規劃','Work plan')}</h4>${n?projTimeline(p):empty('尚未列出工作項目。','No tasks yet.')}</div></details>`;
 }
@@ -607,7 +607,7 @@ function weekSection(s){
       <div><button class="btn" type="submit" ${RSTATE!=='ok'?'disabled':''}>${I('儲存','Save')}</button> <span class="small mute">${I('老師與學長姐會在下面回覆','Your advisor and mentor reply below')}</span></div></form>`}
   h+=wks.length?`<ul class="rep wk">${wks.map(w=>{const sr=selfR.find(r=>r.key===w)?.data,fs=fb.filter(r=>r.key.split('|')[1]===w).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
     const files=s.reports.filter(r=>iso(mon(pd(r.date)))===w);
-    const mineK=s.id+'|'+w+'|'+(T()?'teacher':ME.sid),mine=fs.find(r=>r.key===mineK);
+    const mineK=s.id+'|'+w+'|'+(T()?ME.by:ME.sid),mine=fs.find(r=>r.key===mineK);
     return `<li><span class="d">${md(w)} ${I('週','wk')}</span><div>
       ${sr?WQ.filter(q=>sr[q[0]]).map(q=>`<p style="margin:0 0 4px"><b class="small">${I(q[1],q[2])}</b><br><span style="white-space:pre-line">${esc(sr[q[0]])}</span></p>`).join(''):`<p class="small mute" style="margin:0">${I('沒有填寫自述','No self-report')}</p>`}
       ${files.length?`<p class="small mute" style="margin:2px 0">${I('週報','Slides')}${CO()}${files.map(f=>esc(f.file||md(f.date))).join('、')}</p>`:''}
@@ -808,7 +808,7 @@ document.addEventListener('click',e=>{if(e.target.closest('summary button'))e.pr
 document.addEventListener('submit',async e=>{
   const sf=e.target.closest('[data-selfform]');if(sf){e.preventDefault();const fd=new FormData(sf),d={};WQ.forEach(q=>d[q[0]]=String(fd.get(q[0])||'').trim());const b=sf.querySelector('button');b.disabled=true;if(await save('self',String(fd.get('week')),d))route(true);else b.disabled=false;return}
   const ff=e.target.closest('[data-fbform]');if(ff){e.preventDefault();const text=String(new FormData(ff).get('text')||'').trim();if(!text)return;const b=ff.querySelector('button');b.disabled=true;
-    const k=ff.dataset.fbform;if(await save('mfb',k,{text})){const r=REC.find(x=>x.type==='mfb'&&x.key===k);if(r)r.sid=T()?'teacher':ME.sid;route(true)}else b.disabled=false;return}
+    const k=ff.dataset.fbform;if(await save('mfb',k,{text})){const r=REC.find(x=>x.type==='mfb'&&x.key===k);if(r)r.sid=T()?'teacher':ME.sid;if(r&&T())r.data._by=ME.by;route(true)}else b.disabled=false;return}
   const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
   const fd=new FormData(f),a={};QS.forEach(q=>a[q[0]]=String(fd.get(q[0])||'').trim());
   const share=fd.get('share')==='on',btn=f.querySelector('button');btn.disabled=true;
@@ -853,7 +853,7 @@ function show(res,code){
   EN=ME.role==='student'&&stu(ME.sid)?.lang==='en';
   document.documentElement.lang=EN?'en':'zh-Hant';
   $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
-  $('#role').textContent=T()?'教師 Advisor':(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
+  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' 共同管理 Co-manager':'教師 Advisor'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
   applyOv();$('#login').style.display='none';$('#app').style.display='block';route();loadRec();
 }
