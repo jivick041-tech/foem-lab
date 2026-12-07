@@ -853,7 +853,7 @@ function show(res,code){
   EN=ME.role==='student'&&stu(ME.sid)?.lang==='en';
   document.documentElement.lang=EN?'en':'zh-Hant';
   $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
-  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' 共同管理 Co-manager':'教師 Advisor'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
+  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':'教師 Advisor'):(EN?'':'學生 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
   applyOv();$('#login').style.display='none';$('#app').style.display='block';route();loadRec();
 }
