@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>FOEM 研究管理 Research Management</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1240e0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FOEM">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -50,6 +57,7 @@ button,input,select,textarea{font:inherit}
     <p class="mute" style="margin:0">實驗室內部使用，請輸入個人登入碼。<span class="en">Internal use only. Please enter your personal access code.</span></p>
     <label for="code" class="small mute" style="display:block;margin-top:18px">登入碼 Access code</label>
     <input id="code" type="password" required>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="remember"> 在這台裝置保持登入（只在自己的手機或電腦勾選）<span class="en">Keep me signed in on this device</span></label>
     <button class="btn" id="lbtn" type="submit">登入 Sign in</button>
     <div class="err" id="lerr" role="alert"></div>
   </form>
@@ -202,7 +210,7 @@ select.f{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radi
 .aimf{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin:6px 0}.aimf textarea{grid-column:1/-1}
 .kpif{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:4px;margin:4px 0 8px}
 .chip.bad{background:#fde8e8;color:#a32020}
-.sumc{margin:14px 0 6px}.sumrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.sumc{margin:14px 0 6px}.sumrow .chip{white-space:normal;max-width:100%}.sumrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .rtbar{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--line)}.rtb{border:0;background:none;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;border-bottom:3px solid transparent;color:var(--mute,#666)}
 .rtabs[data-on=w] [data-rtab=w],.rtabs[data-on=m] [data-rtab=m],.rtabs[data-on=q] [data-rtab=q]{border-bottom-color:var(--co);color:inherit;font-weight:600}
 .rtabs[data-on=w] .rp:not(.w),.rtabs[data-on=m] .rp:not(.m),.rtabs[data-on=q] .rp:not(.q){display:none}
@@ -239,7 +247,9 @@ async function login(code){
   if(!j.ok){if(j.error==='unauthorized')return null;throw new Error(j.error||'fail')}
   return{data:j.data,rows:j.rows,me:{role:j.me.role,sid:j.me.sid||'teacher',by:j.me.by||'teacher'}};
 }
-const ss={get(){try{return sessionStorage.getItem('foem-c')}catch(e){return null}},set(v){try{v?sessionStorage.setItem('foem-c',v):sessionStorage.removeItem('foem-c')}catch(e){}}};
+const ss={get(){try{return sessionStorage.getItem('foem-c')||localStorage.getItem('foem-c')}catch(e){return null}},set(v,keep){try{if(v){sessionStorage.setItem('foem-c',v);if(keep)localStorage.setItem('foem-c',v)}else{sessionStorage.removeItem('foem-c');localStorage.removeItem('foem-c')}}catch(e){}}};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.addEventListener('DOMContentLoaded',()=>{const r=document.getElementById('remember');if(r)r.checked=true})}catch(e){}
 
 /* ---------- 紀錄後端（勾選、心得、離校檢核） ---------- */
 async function api(q){
@@ -1068,7 +1078,7 @@ function show(res,code){
 $('#lform').addEventListener('submit',async e=>{
   e.preventDefault();const code=$('#code').value.trim();if(!code){$('#lerr').textContent='請輸入登入碼 Please enter the code';return}
   $('#lbtn').disabled=true;$('#lbtn').textContent='驗證中… Checking…';$('#lerr').textContent='';
-  try{const d=await login(code);if(d){ss.set(code);show(d,code)}else $('#lerr').textContent='登入碼不正確 Incorrect code'}
+  try{const d=await login(code);if(d){ss.set(code,$('#remember')?.checked);show(d,code)}else $('#lerr').textContent='登入碼不正確 Incorrect code'}
   catch(err){$('#lerr').textContent='無法載入資料，請稍後再試 Could not load data, please retry'}
   $('#lbtn').disabled=false;$('#lbtn').textContent='登入 Sign in';
 });
