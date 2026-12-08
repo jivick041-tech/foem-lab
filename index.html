@@ -311,7 +311,7 @@ function pending(s){
 const rdX=r=>({title:r.title,source:r.source,link:r.link||'',students:r.students.map(id=>stu(id)?.name||id),week:r.week,lab:!!r.lab,why:zhOf(r.why),whyEn:r.why?.en||'',focus:zhOf(r.focus),focusEn:r.focus?.en||''});
 async function publishMany(list){let n=0;for(const[t,k,d]of list){if(await save(t,k,d))n++}applyOv();route(true);toast('已發布 '+n+' 項')}
 const ST={base:['建議・未審閱','Suggestion'],draft:['草稿・未發布','Draft'],pub:['已發布','Published']};
-const stc=(st,s)=>(T()||s&&mentee(s))&&st&&ST[st]?`<span class="chip ${st==='pub'?'ok':'draft'}">${ST[st][0]}</span>`:'';
+const stc=(st,s)=>(T()||s&&(mentee(s)||selfM(s)))&&st&&ST[st]?`<span class="chip ${st==='pub'?'ok':'draft'}">${ST[st][0]}</span>`:'';
 const sidByName=n=>D.students.find(s=>isMe(s,n))?.id||n;
 function applyOv(){
   if(!BASE)BASE=structuredClone({students:D.students,readings:D.readings,integration:D.integration,papers:D.papers,thesis:D.thesis,gates:D.gates});
@@ -416,8 +416,9 @@ function openEdit(type,id,extra){
   $('#dlgT').textContent=(id?'編輯':'新增')+TTL[type];
   $('#dlgF').innerHTML=F[type].map(f=>field(f,cur[f[0]])).join('');
   $('#dlgDel').style.display=id&&LISTS[type]||type==='sadv'&&id||type==='thesis'&&id||type==='rep'||type==='proj'?'':'none';
-  const an=AN.includes(type);$('#dlgD').style.display=an?'':'none';$('#dlgS').textContent=an?'儲存並發布':'儲存';
-  $('#dlgHint').textContent=an?'分析建議：「只存草稿」成員看不到，「儲存並發布」後學生才看得到。':'';
+  const an=AN.includes(type),selfOnly=!T()&&(type==='bp'||type==='proj')&&String(EDIT.id).split('|')[0]===ME.sid;EDIT.selfOnly=selfOnly;
+  $('#dlgD').style.display=an?'':'none';$('#dlgS').textContent=an?'儲存並發布':'儲存';$('#dlgS').style.display=selfOnly?'none':'';if(selfOnly)$('#dlgDel').style.display='none';
+  $('#dlgHint').textContent=selfOnly?I('這是你自己的研究藍圖：只能存成草稿，老師審核後才會發布。','This is your own blueprint: save as a draft; your advisor will review and publish it.'):an?'分析建議：「只存草稿」成員看不到，「儲存並發布」後學生才看得到。':'';
   $('#dlg').showModal();
 }
 async function saveEdit(del,draftOnly){
@@ -432,11 +433,13 @@ async function saveEdit(del,draftOnly){
   if(type==='sadv'&&!del){d.sid=EDIT.cur.sid;d.date=EDIT.cur.date||iso(today())}
   if(type==='reading'&&!del&&d.week)d.week=iso(mon(pd(d.week)));
   if(type==='gateadd'){const sid=sidByName(d.student);if(!stu(sid)){toast('找不到這位同學');return}delete d.student;const ok=await save('gate',id+'|'+sid,d);if(ok){$('#dlg').close();applyOv();route(true)}return}
+  if(EDIT.selfOnly&&(del||!draftOnly))return;
   const ok=draftOnly?await save('draft',RT(type)+'|'+id,d):await save(type==='gatem'?'gate':RT(type),id,del?{deleted:true}:d);
   if(ok){$('#dlg').close();applyOv();route(true)}
 }
 const ebx=(ok,type,id,label,extra)=>ok&&RSTATE==='ok'?`<button class="btn ghost sm" type="button" data-edit="${type}" data-id="${esc(id||'')}" ${extra?`data-extra="${esc(JSON.stringify(extra))}"`:''}>${label}</button>`:'';
-const ebm=(s,type,id,label,extra)=>(T()||mentee(s))&&RSTATE==='ok'?`<button class="btn ghost sm" type="button" data-edit="${type}" data-id="${esc(id||'')}" ${extra?`data-extra="${esc(JSON.stringify(extra))}"`:''}>${label||'編輯'}</button>`:'';
+const selfM=s=>ME.role==='student'&&s.id===ME.sid&&myMentees().length>0;
+const ebm=(s,type,id,label,extra)=>(T()||mentee(s)||selfM(s))&&RSTATE==='ok'?`<button class="btn ghost sm" type="button" data-edit="${type}" data-id="${esc(id||'')}" ${extra?`data-extra="${esc(JSON.stringify(extra))}"`:''}>${label||'編輯'}</button>`:'';
 const fmtAt=t=>{if(!t)return'';const d=new Date(t);return isNaN(d)?'':`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 const byLine=(by,at)=>by?`<span class="small mute">${I('最後修改','Last edited by')}${CO()}${whoName(by)}${at?'・'+fmtAt(at):''}</span>`:'';
 const eb=(type,id,label,extra)=>T()&&RSTATE==='ok'?`<button class="btn ghost sm" type="button" data-edit="${type}" data-id="${esc(id||'')}" ${extra?`data-extra="${esc(JSON.stringify(extra))}"`:''}>${label||'編輯'}</button>`:'';
@@ -600,7 +603,7 @@ const mentorEdits=()=>!T()?[]:REC.filter(r=>(r.type==='plan'||r.type==='draft')&
   const proj=k.includes('|proj|');return{s,by:r.data._by,at:r.data._at||String(r.time),draft:r.type==='draft',del:!!r.data.deleted,what:proj?(r.data.title||'研究目標'):'研究藍圖',proj}}).filter(Boolean).sort((a,b)=>b.at.localeCompare(a.at));
 const newEdits=()=>{const t=SEEN();return mentorEdits().filter(x=>x.at>t)};
 function editsBox(){const all=mentorEdits();if(!all.length)return'';const t=SEEN(),nw=all.filter(x=>x.at>t),show=(nw.length?nw:all).slice(0,12);
-  return`<div class="tbox"${nw.length?' style="border-color:var(--y,#c90)"':''}><div class="lab">僅教師可見｜小主管修改的研究藍圖與目標${nw.length?`（<b>${nw.length}</b> 項新修改）`:'（沒有新的修改）'}</div><ul>${show.map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a> 的${esc(x.what)}：${whoName(x.by)} ${x.del?'刪除':x.draft?'存成草稿':'修改並發布'}<span class="small mute num">・${fmtAt(x.at)}</span>${x.at>t?' <span class="chip draft">新</span>':''}</li>`).join('')}</ul>${nw.length&&RSTATE==='ok'?'<button class="btn sm" type="button" data-seen>標示為已讀</button>':''}</div>`}
+  return`<div class="tbox"${nw.length?' style="border-color:var(--y,#c90)"':''}><div class="lab">僅教師可見｜小主管修改的研究藍圖與目標${nw.length?`（<b>${nw.length}</b> 項新修改）`:'（沒有新的修改）'}</div><ul>${show.map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a> 的${esc(x.what)}：${whoName(x.by)} ${x.del?'刪除':x.by===x.s.id?'<b>修改自己的藍圖（草稿，待您審核發布）</b>':x.draft?'存成草稿':'修改並發布'}<span class="small mute num">・${fmtAt(x.at)}</span>${x.at>t?' <span class="chip draft">新</span>':''}</li>`).join('')}</ul>${nw.length&&RSTATE==='ok'?'<button class="btn sm" type="button" data-seen>標示為已讀</button>':''}</div>`}
 const pStudents=()=>`<h1>${L('成員','Members')}</h1>${T()?editsBox():''}${OWNER()&&D.archived?.length?`<details class="cl" style="margin:10px 0"><summary class="small">已畢業／離開的成員（${D.archived.length}，登入已停用，資料保留）</summary><div class="cards" style="margin-top:10px">${D.archived.map(card).join('')}</div></details>`:''}${[...GKEYS,''].map(g=>{const ss=D.students.filter(s=>hasData(s)&&(s.group||'')===g);return ss.length?`<h2>${g?Li(...GRP[g]):Li('未分組','Ungrouped')} <span class="small mute">${ss.length}</span></h2><div class="cards" style="margin-top:12px">${ss.map(card).join('')}</div>`:''}).join('')}<h2>${Li('尚未上傳週報','No weekly reports yet')}</h2>${miniList(D.students.filter(s=>!hasData(s)))}`;
 
 /* ---------- 文獻卡與心得表單 ---------- */
