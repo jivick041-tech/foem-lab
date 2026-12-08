@@ -367,7 +367,7 @@ const SEL={status:['g','y','r','n'],ms:['todo','doing','done','gate'],ch:['未�
 const GRP={psc:['鈣鈦礦太陽電池','Perovskite solar cells'],opd:['光電感測','Optoelectronic sensors'],bio:['生醫材料','Biomedical materials']},GKEYS=['psc','opd','bio'];
 const KHINT={psc:[['mech','電壓與 FF 損失拆解（QFLS、理想因子、SCLC／DLCP 缺陷）；相演變與離子遷移；衰退發生位置'],['method','新製程（R2S、全蒸鍍、氣相轉化）可重現的操作窗口'],['rel','多批次統計、n 片數；穩定性依 ISOS 條件'],['perf','PCE、保持率、模組效率（最多 1–2 項）'],['out','論文章節、研討會、期刊']],opd:[['mech','暗電流來源（變溫活化能：注入或熱激發）；電荷分離與收集；響應速度受電容或缺陷限制'],['method','雜訊譜實測、LDR、高頻寬響應量測流程校正'],['rel','D* 用實測雜訊；不同元件與偏壓下重複'],['perf','EQE、D*、LDR、−3 dB 頻寬'],['out','論文、研討會、應用展示（PPG、Li-Fi、夜視）']],bio:[['mech','材料與生物或分析物的作用機制（EF 來源、吸附與選擇性）；生理環境下的降解與毒性'],['method','標準化檢測流程（EF 算法、細胞實驗流程）'],['rel','偵測極限、RSD；真實基質（血清、汗液）；與標準方法比對'],['perf','偵測極限、選擇性、細胞存活率'],['out','論文、研討會、應用展示']]};
 const KT=['mech','method','rel','perf','out'],KTL={mech:['機制／理解','Mechanism'],method:['方法建立','Method'],rel:['數據可信度','Reliability'],perf:['性能驗證','Performance'],out:['產出','Output']};
-const SL={mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦太陽電池',opd:'光電感測',bio:'生醫材料',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（學生看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
+const SL={mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦太陽電池',opd:'光電感測',bio:'生醫材料',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
 const F={
   conf:[['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['early','早鳥日'],['regDue','報名截止日'],['submitDue','投稿期限'],['notice','摘要接受通知日'],['reimburseDue','核銷截止期限'],['owner','負責人'],['students','學生（以逗號分隔）','list'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   attend:[['scope','國內／國際','sel',['國內','國際']],['conf','研討會名稱'],['date','舉辦日期'],['organizer','主辦單位'],['person','參與人'],['topic','論文主題'],['authors','作者序列','area'],['award','得獎資訊'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
@@ -415,7 +415,7 @@ function openEdit(type,id,extra){
   $('#dlgF').innerHTML=F[type].map(f=>field(f,cur[f[0]])).join('');
   $('#dlgDel').style.display=id&&LISTS[type]||type==='sadv'&&id||type==='thesis'&&id||type==='rep'||type==='proj'?'':'none';
   const an=AN.includes(type);$('#dlgD').style.display=an?'':'none';$('#dlgS').textContent=an?'儲存並發布給學生':'儲存';
-  $('#dlgHint').textContent=an?'分析建議：「只存草稿」學生看不到，「儲存並發布」後學生才看得到。':'';
+  $('#dlgHint').textContent=an?'分析建議：「只存草稿」成員看不到，「儲存並發布」後學生才看得到。':'';
   $('#dlg').showModal();
 }
 async function saveEdit(del,draftOnly){
@@ -573,7 +573,7 @@ function pOverview(){
      h+=`<div class="tbox"><div class="lab">僅教師可見｜需要老師決定的事（近 4 週）</div>${sd.length+gr.length?`<ul>${sd.map(({s,r})=>`<li><a href="#s-${s.id}"><b>${nm(s)}</b></a> <span class="small mute num">${md(r.key)} 週</span>：<span style="white-space:pre-line">${esc(r.data.decide)}</span></li>`).join('')}${gr.map(r=>`<li><b>${nmPlain(r.student)}</b> <span class="small mute">關卡會議</span>：${esc(r.evidence)} → 建議「${esc(r.suggest)}」</li>`).join('')}</ul>`:'<p class="small" style="margin:0">目前沒有待決定的事。</p>'}</div>`}
     h+=`<div class="tbox"><div class="lab">僅教師可見｜本週必讀進度 Required reading this week</div>${req.length?`<ul>${req.map(s=>{const w=weekDone(s.id);return`<li>${w.done?'✅':'⬜'} ${nm(s)}</li>`}).join('')}</ul>`:'<p class="small" style="margin:4px 0 0">尚未指定每週必讀的同學。告訴我名單即可設定。</p>'}${recNotice()}</div>`;
     const pd2=D.students.map(s=>({s,n:pending(s).length})).filter(x=>x.n);const pr=D.readings.filter(r=>r.state!=='pub').length;
-    h+=`<div class="tbox"><div class="lab">僅教師可見｜待審閱的分析建議（學生還看不到）</div>${pd2.length||pr?`<ul>${pd2.map(x=>`<li><a href="#s-${x.s.id}">${nm(x.s)}</a>：${x.n} 項</li>`).join('')}${pr?`<li><a href="#literature">推薦文獻</a>：${pr} 篇</li>`:''}</ul>`:'<p class="small" style="margin:4px 0 0">都已發布</p>'}</div>`;
+    h+=`<div class="tbox"><div class="lab">僅教師可見｜待審閱的分析建議（成員還看不到）</div>${pd2.length||pr?`<ul>${pd2.map(x=>`<li><a href="#s-${x.s.id}">${nm(x.s)}</a>：${x.n} 項</li>`).join('')}${pr?`<li><a href="#literature">推薦文獻</a>：${pr} 篇</li>`:''}</ul>`:'<p class="small" style="margin:4px 0 0">都已發布</p>'}</div>`;
     const du=D.students.flatMap(s=>dues(s).filter(x=>!x.done&&x.left<=7).map(x=>({s,x})));
     h+=`<div class="tbox"><div class="lab">僅教師可見｜7 天內到期或逾期的工作 Due soon</div>${du.length?`<ul>${du.map(({s,x})=>`<li>${x.lv==='r'?'🔴':'🟡'} ${nm(s)}：${md(x.d)} ${esc(x.t)}</li>`).join('')}</ul>`:'<p class="small" style="margin:4px 0 0">沒有</p>'}</div>`;
     {const cm=ymOf(today()),pm=addM(cm,-1),cq=qOf(cm),ss=D.students.filter(s=>s.blueprint),ok=(t,s,k)=>REC.some(r=>r.type===t&&r.sid===s.id&&r.key===k);
@@ -817,7 +817,7 @@ function pStudent(s){
   if(OWNER()){const a=acctOf(s.id);h+=isActive(s)?`<p class="small" style="margin:8px 0 0"><button class="btn ghost sm" type="button" data-acct="${s.id}" data-st="graduated">設為已畢業（停用登入）</button> <button class="btn ghost sm" type="button" data-acct="${s.id}" data-st="left">設為已離開（停用登入）</button></p>`:`<div class="notice">${ACCT[a?.status||s.status]?.[0]||'已停用'}${a?.date?'（'+esc(a.date)+' 停用登入）':''}：登入碼已失效，資料保留，只有主持人看得到。 <button class="btn sm" type="button" data-acct="${s.id}" data-st="active">恢復登入</button></div>`}
   if(own)h+=mentorBox();
   const pend=T()?pending(s).length:0;
-  if(pend)h+=`<div class="notice">此頁有 <b>${pend}</b> 項分析建議尚未發布，學生看不到。<button class="btn sm" type="button" data-puball="${s.id}" ${RSTATE!=='ok'?'disabled':''}>全部照目前內容發布</button></div>`;
+  if(pend)h+=`<div class="notice">此頁有 <b>${pend}</b> 項分析建議尚未發布，成員看不到。<button class="btn sm" type="button" data-puball="${s.id}" ${RSTATE!=='ok'?'disabled':''}>全部照目前內容發布</button></div>`;
   h+=summaryCard(s,canSee);
   const st=s._st||{},pj=s.projects||[],bp=s.blueprint;
   /* ① 研究藍圖（含研究工作、指標、決策紀錄） */
@@ -900,7 +900,7 @@ function pLit(){
 const IST={proposed:['待老師決定','Awaiting decision'],approved:['老師同意','Approved'],active:['進行中','Active'],closed:['已結案','Closed'],rejected:['不推動','Declined']};
 function pIntegration(){
   const Ls=D.integration;
-  let h=`<h1>${L('整合建議','Synergies')}</h1><p class="mute">${L('比對同學之間的週報，找出可以互相連結、發展成新題目的地方。','Links between students’ work that could grow into joint follow-up topics.')}${T()?'<br>「待老師決定」的建議學生看不到。':''}</p>`;
+  let h=`<h1>${L('整合建議','Synergies')}</h1><p class="mute">${L('比對同學之間的週報，找出可以互相連結、發展成新題目的地方。','Links between students’ work that could grow into joint follow-up topics.')}${T()?'<br>「待老師決定」的建議成員看不到。':''}</p>`;
   h+=`<p>${eb('integ','','＋ 新增整合建議',{status:'proposed'})}</p>`;
   if(!Ls.length)return h+empty('目前沒有進行中的整合建議。','No active synergies.');
   h+=`<div class="fig" style="height:320px;margin:10px 0" data-net="1"><svg></svg></div>`;
