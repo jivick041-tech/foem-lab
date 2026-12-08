@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>FOEM 研究管理 Research Management</title>
+<title>FM 前瞻材料研究群｜研究管理 Research Management</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1240e0">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FOEM">
+<meta name="apple-mobile-web-app-title" content="FM 研究管理">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -53,7 +53,7 @@ button,input,select,textarea{font:inherit}
 </style>
 <div class="login" id="login">
   <form class="lcard" id="lform" autocomplete="off">
-    <h1>FOEM 研究管理<span class="en" style="font-size:17px">Research Management</span></h1>
+    <h1>FM 前瞻材料研究群<span class="en" style="font-size:17px">Frontier Materials Research Group・研究管理 Research Management</span></h1>
     <p class="mute" style="margin:0">實驗室內部使用，請輸入個人登入碼。<span class="en">Internal use only. Please enter your personal access code.</span></p>
     <label for="code" class="small mute" style="display:block;margin-top:18px">登入碼 Access code</label>
     <input id="code" type="password" required>
@@ -366,10 +366,10 @@ function span(t){
 }
 /* ---------- 編輯表單定義（老師可編輯所有欄位） ---------- */
 const SEL={status:['g','y','r','n'],ms:['todo','doing','done','gate'],ch:['未開始','草稿','老師修改中','定稿'],stage:['構想','撰寫中','老師修改','共同作者確認','投稿','審稿中','修改回覆','接受','轉投','退稿'],integ:['proposed','approved','active','closed','rejected'],pst:['doing','todo','hold','done','stopped'],kind:['aim','side'],bstage:['learn','explore','research','converge'],lang:['','en']};
-const GRP={psc:['鈣鈦礦太陽電池','Perovskite solar cells'],opd:['光電感測','Optoelectronic sensors'],bio:['生醫材料','Biomedical materials']},GKEYS=['psc','opd','bio'];
+const GRP={psc:['鈣鈦礦材料','Perovskite materials'],opd:['有機光電','Organic optoelectronics'],bio:['FBM Lab','FBM Lab']},GKEYS=['psc','opd','bio'];
 const KHINT={psc:[['mech','電壓與 FF 損失拆解（QFLS、理想因子、SCLC／DLCP 缺陷）；相演變與離子遷移；衰退發生位置'],['method','新製程（R2S、全蒸鍍、氣相轉化）可重現的操作窗口'],['rel','多批次統計、n 片數；穩定性依 ISOS 條件'],['perf','PCE、保持率、模組效率（最多 1–2 項）'],['out','論文章節、研討會、期刊']],opd:[['mech','暗電流來源（變溫活化能：注入或熱激發）；電荷分離與收集；響應速度受電容或缺陷限制'],['method','雜訊譜實測、LDR、高頻寬響應量測流程校正'],['rel','D* 用實測雜訊；不同元件與偏壓下重複'],['perf','EQE、D*、LDR、−3 dB 頻寬'],['out','論文、研討會、應用展示（PPG、Li-Fi、夜視）']],bio:[['mech','材料與生物或分析物的作用機制（EF 來源、吸附與選擇性）；生理環境下的降解與毒性'],['method','標準化檢測流程（EF 算法、細胞實驗流程）'],['rel','偵測極限、RSD；真實基質（血清、汗液）；與標準方法比對'],['perf','偵測極限、選擇性、細胞存活率'],['out','論文、研討會、應用展示']]};
 const KT=['mech','method','rel','perf','out'],KTL={mech:['機制／理解','Mechanism'],method:['方法建立','Method'],rel:['數據可信度','Reliability'],perf:['性能驗證','Performance'],out:['產出','Output']};
-const SL={mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦太陽電池',opd:'光電感測',bio:'生醫材料',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
+const SL={mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦材料',opd:'有機光電',bio:'FBM Lab',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
 const F={
   conf:[['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['early','早鳥日'],['regDue','報名截止日'],['submitDue','投稿期限'],['notice','摘要接受通知日'],['reimburseDue','核銷截止期限'],['owner','負責人'],['students','學生（以逗號分隔）','list'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   attend:[['scope','國內／國際','sel',['國內','國際']],['conf','研討會名稱'],['date','舉辦日期'],['organizer','主辦單位'],['person','參與人'],['topic','論文主題'],['authors','作者序列','area'],['award','得獎資訊'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
@@ -1093,7 +1093,7 @@ function show(res,code){
   ['conferences','attend','awards','events','papers','thesis','gates','integration','readings','notes','checkoutItems'].forEach(k=>D[k]=D[k]||[]);
   EN=ME.role==='student'&&stu(ME.sid)?.lang==='en';
   document.documentElement.lang=EN?'en':'zh-Hant';
-  $('#brand').innerHTML=EN?'FOEM Research Management':'FOEM 研究管理 <span style="font-weight:500;opacity:.85">Research Management</span>';
+  $('#brand').innerHTML=EN?'FM Frontier Materials · Research Management':'FM 前瞻材料研究群 <span style="font-weight:500;opacity:.85">研究管理</span>';
   $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':(D.meta.staff?.teacher?.name||'Yu-Ching Huang')+' · Manager'):(EN?'':'成員 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
   REC=res.rows||[];RSTATE='ok';applyOv();$('#login').style.display='none';$('#app').style.display='block';route();

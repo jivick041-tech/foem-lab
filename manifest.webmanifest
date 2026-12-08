@@ -1,7 +1,7 @@
 {
-  "name": "FOEM 研究管理",
-  "short_name": "FOEM",
-  "description": "FOEM lab research management",
+  "name": "FM 前瞻材料研究群 研究管理",
+  "short_name": "FM 研究管理",
+  "description": "FM Frontier Materials Research Group – research management",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,8 +9,21 @@
   "theme_color": "#1240e0",
   "lang": "zh-Hant",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
