@@ -507,7 +507,7 @@ const OWNER=()=>T()&&ME.by==='teacher';
 const MLIST=()=>REC.find(r=>r.type==='mentor'&&r.key==='_list')?.data?.ids||[];
 const mentee=s=>ME.role==='student'&&mentorsOf(s.id).includes(ME.sid);
 const myMentees=()=>ME.role==='student'?D.students.filter(s=>mentorsOf(s.id).includes(ME.sid)):[];
-const whoName=id=>{if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x)return id==='teacher'?I('黃老師','Prof. Huang'):esc(id);return esc(EN?x.en:x.name)};
+const whoName=id=>{if(id==='ai')return I('AI 研究助理','AI research assistant');if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x)return id==='teacher'?I('黃老師','Prof. Huang'):esc(id);return esc(EN?x.en:x.name)};
 const lastRep=s=>s.reports.length?s.reports[s.reports.length-1].date:null;
 const empty=(a,b)=>`<div class="empty">${L(a,b)}</div>`;
 const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s.en&&s.en!==s.name?s.en:'');return sub?`${esc(s.name)}<span class="ei">${esc(sub)}</span>`:esc(s.name)};
@@ -592,6 +592,7 @@ function pOverview(){
   {const tw=thisWeek(),by={};D.students.forEach(s=>{const d=meetOf(s);if(d)(by[d]=by[d]||[]).push(s)});const ks=Object.keys(by).sort();
    if(ks.length&&(T()||ME.role==='student'))h+=`<div class="tbox"><div class="lab">${I('本週週會','This week’s group meetings')}</div><ul>${ks.map(d=>`<li><b class="num">${MEETN[d][0]} ${md(addD(tw,+d-1))}</b> ${esc(MEETN[d][2])}${T()?`：${by[d].map(s=>{const ok=REC.some(r=>r.type==='self'&&r.sid===s.id&&r.key===tw);return`<a href="#s-${s.id}">${esc(s.name)}</a>${ok?' ✓':''}`}).join('、')}`:''}</li>`).join('')}</ul>${T()?`<p class="small mute" style="margin:4px 0 0">${I('✓ 表示本週自述已填。台科大組的成員請在「編輯基本資料」把週會改成週三。','✓ = self-report filed.')}</p>`:''}</div>`}
   h+=toutPending();
+  h+=aiPending();
   if(T()){
     h+=editsBox();
     {const sd=D.students.flatMap(s=>decideOf(s).map(r=>({s,r}))).sort((a,b)=>b.r.key.localeCompare(a.r.key)),gr=g?g.rows.filter(r=>!r.decision):[];
@@ -782,6 +783,31 @@ function toutPending(){
   if(!list.length)return'';
   return`<div class="tbox"><div class="lab">${T()?I('待確認的學位論文大綱','Thesis outlines awaiting review'):I('待你確認的學位論文大綱','Outlines waiting for your review')}（${list.length}）</div><ul>${list.map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a>：${esc(x.r.data.title||'')} <span class="chip draft">${I(TST[x.st][0],TST[x.st][1])}</span><span class="small mute num">・${fmtAt(x.r.time)}</span></li>`).join('')}</ul></div>`;
 }
+
+/* ---------- AI 研究助理：每晚讀新週報，寫觀察、文獻推薦、觀念解析與決策建議 ---------- */
+const aiNotes=sid=>REC.filter(r=>r.type==='ai'&&r.key.split('|')[0]===sid).sort((a,b)=>b.key.localeCompare(a.key));
+const aiRecs=sid=>REC.filter(r=>r.type==='air'&&r.key.split('|')[0]===sid).sort((a,b)=>b.key.localeCompare(a.key));
+const ul=(xs,f)=>xs&&xs.length?`<ul class="small" style="margin:4px 0">${xs.map(f).join('')}</ul>`:'';
+function aiNoteHTML(r){const d=r.data||{},wk=r.key.split('|')[1]||'';
+  return`<div class="card" style="margin-bottom:10px"><p style="margin:0 0 6px"><b class="num">${md(wk)} ${I('週','wk')}</b>${d.file?` <span class="small mute">${esc(d.file)}</span>`:''} ${T()?(d.pub?`<span class="chip ok">${I('已發布給成員','Published')}</span>`:`<span class="chip draft">${I('待老師審閱（成員看不到）','Awaiting review (hidden from member)')}</span>`):''} <span class="small mute">${fmtAt(d._at)}</span></p>
+   ${d.summary?`<p style="margin:0 0 6px;white-space:pre-line">${esc(d.summary)}</p>`:''}
+   ${d.findings?.length?`<b class="small">${I('數據與觀察','Findings')}</b>${ul(d.findings,x=>`<li>${esc(x)}</li>`)}`:''}
+   ${d.concerns?.length?`<b class="small">${I('需要注意','Concerns')}</b>${ul(d.concerns,x=>`<li>⚠️ ${esc(x)}</li>`)}`:''}
+   ${d.concepts?.length?`<b class="small">${I('觀念解析','Concepts explained')}</b>${ul(d.concepts,x=>`<li><b>${esc(x.topic||'')}</b>：<span style="white-space:pre-line">${esc(x.explain||'')}</span></li>`)}`:''}
+   ${d.decisions?.length?`<b class="small">${I('決策建議','Decision support')}</b>${ul(d.decisions,x=>`<li><b>${esc(x.issue||'')}</b>${x.options?`<br>${I('選項','Options')}：${esc(x.options)}`:''}${x.suggest?`<br>${I('建議','Suggestion')}：${esc(x.suggest)}`:''}${x.why?` <span class="mute">（${esc(x.why)}）</span>`:''}</li>`)}`:''}
+   ${d.next?.length?`<b class="small">${I('建議下週做','Suggested next steps')}</b>${ul(d.next,x=>`<li>${esc(x)}</li>`)}`:''}
+   ${T()&&RSTATE==='ok'?`<p style="margin:6px 0 0"><button class="btn ghost sm" type="button" data-aipub="${esc(r.key)}" data-on="${d.pub?0:1}">${d.pub?I('收回','Unpublish'):I('發布給成員','Publish to member')}</button></p>`:''}</div>`}
+function aiRecHTML(r){const it=r.data?.items||[];if(!it.length)return'';const wk=r.key.split('|')[1]||'';
+  return`<div style="margin-bottom:8px"><b class="small num">${md(wk)} ${I('週','wk')}</b>${ul(it,x=>`<li>📄 ${x.url||x.doi?`<a href="${esc(x.url||('https://doi.org/'+x.doi))}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}${x.venue||x.year?` <span class="mute">${esc([x.venue,x.year].filter(Boolean).join(' '))}</span>`:''}${x.why?`<br><span class="mute">${I('為什麼讀','Why')}：${esc(x.why)}</span>`:''}${x.q?`<br><span class="mute">${I('讀的時候想想','Read for')}：${esc(x.q)}</span>`:''}</li>`)}</div>`}
+function aiSection(s){const ns=aiNotes(s.id),rs=aiRecs(s.id);if(!ns.length&&!rs.length)return null;
+  const shown=ns.slice(0,4),rr=rs.slice(0,4);
+  const body=`<p class="small mute" style="margin:0 0 8px">${I('AI 研究助理每晚讀新上傳的週報，整理數據觀察、需要注意的地方、觀念解析、決策建議與推薦文獻。文獻推薦直接給成員；判斷與建議由老師審閱後才發布。AI 的建議僅供參考，請以實驗數據與老師判斷為準。','The AI assistant reads new weekly slides each night. Reading suggestions go straight to the member; analysis is published after the advisor reviews it. Treat it as advice, not a verdict.')}</p>
+   ${rr.length?`<h4 style="margin:0 0 6px">${I('推薦閱讀','Suggested reading')}</h4>${rr.map(aiRecHTML).join('')}`:''}
+   ${shown.length?`<h4 style="margin:10px 0 6px">${I('週報分析','Weekly analysis')}</h4>${shown.map(aiNoteHTML).join('')}`:''}`;
+  const pend=T()?ns.filter(r=>!r.data?.pub).length:0;
+  return{body,meta:`${ns.length} ${I('則分析','notes')}${pend?`・<b>${pend} ${I('待審','to review')}</b>`:''}`}}
+function aiPending(){if(!T())return'';const xs=REC.filter(r=>r.type==='ai'&&!r.data?.pub).map(r=>({r,s:stu(r.key.split('|')[0])})).filter(x=>x.s).sort((a,b)=>String(b.r.data?._at).localeCompare(String(a.r.data?._at)));
+  if(!xs.length)return'';return`<div class="tbox"><div class="lab">${I('AI 研究助理的週報分析（待您審閱）','AI analyses awaiting your review')}（${xs.length}）</div><ul>${xs.slice(0,15).map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a> <span class="num">${md(x.r.key.split('|')[1])}</span>：${esc(String(x.r.data.summary||'').slice(0,60))}${String(x.r.data.summary||'').length>60?'…':''}</li>`).join('')}</ul></div>`}
 function chainChips(s,pid,hasSelf){
   const fs=REC.filter(r=>r.type==='mfb'&&r.key.split('|')[0]===s.id&&r.key.split('|')[1]===pid),hasM=mentorsOf(s.id).length>0;
   const mOk=fs.some(r=>!isStaffId(r.key.split('|')[2])&&r.data.ok),tOk=fs.some(r=>isStaffId(r.key.split('|')[2])&&r.data.ok);
@@ -927,6 +953,7 @@ function pStudent(s){
      const tb=(k,lab)=>`<button type="button" class="rtb" data-rtab="${k}">${lab}</button>`;
      h+=sec(K('rp'),Li('進度回報','Progress reports'),`<div class="rtabs" data-on="${on}" data-sid="${s.id}"><div class="rtbar" role="tablist">${tb('w',I('週報','Weekly'))}${tb('m',I('月報','Monthly'))}${tb('q',I('季報','Quarterly'))}</div><div class="rp w">${w.body}</div><div class="rp m">${m.body}</div><div class="rp q">${q.body}</div></div>`,{open:true,meta:w.meta});
    } else h+=sec(K('rp'),Li('進度回報','Progress reports'),w.body,{meta:w.meta});}
+  {const ai=canSee?aiSection(s):null;if(ai)h+=sec(K('ai'),Li('AI 研究助理','AI research assistant'),ai.body,{meta:ai.meta});}
   /* ④ 文獻 */
   {const recs=readsFor(s.id),wk=recs.filter(r=>r.week===thisWeek()).length,nts=notesOf(s.id);
    h+=sec(K('read'),Li('文獻','Literature'),(own?recNotice():'')+`<h4 style="margin:0 0 8px">${Li('推薦閱讀','Recommended')}</h4>`+(recs.length?`<div class="cards">${recs.map(r=>recCard(r,{})).join('')}</div>`:empty('目前沒有推薦文獻。','No recommendations yet.'))+(own?ownForm():'')+`<h4 style="margin:16px 0 8px">${Li('閱讀心得','Reading notes')}</h4>`+(nts.length?`<div class="cards">${nts.map(noteCard).join('')}</div>`:empty('還沒有閱讀心得。','No reading notes yet.')),{meta:`${recs.length} ${I('篇推薦','recommended')}・${nts.length} ${I('篇心得','notes')}${wk?`・<span class="chip draft">${I('本週','This week')} ${wk}</span>`:''}`});}
@@ -1092,6 +1119,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
 document.addEventListener('click',async e=>{if(e.target.closest('summary button'))e.preventDefault();
+  {const ap=e.target.closest('[data-aipub]');if(ap){const r=REC.find(x=>x.type==='ai'&&x.key===ap.dataset.aipub);if(!r)return;ap.disabled=true;if(await save('ai',r.key,{...r.data,pub:ap.dataset.on==='1'})){route(true);toast(ap.dataset.on==='1'?I('已發布給成員','Published'):I('已收回','Unpublished'))}else ap.disabled=false;return}}
   {const pa=e.target.closest('[data-pplall]');if(pa){e.preventDefault();const bx=[...pa.closest('.rows').querySelectorAll(`[data-pplg="${pa.dataset.pplall}"] input`)],all=bx.every(x=>x.checked);bx.forEach(x=>x.checked=!all);return}}
   if(e.target.closest('[data-tadd]')){const w=e.target.closest('form').querySelector('[data-tchs]'),f=w.lastElementChild.cloneNode(true);f.querySelectorAll('input,textarea').forEach(x=>x.value='');w.appendChild(f);f.querySelector('input').focus();return}
   {const mk=e.target.closest('[data-tmk]');if(mk){const s=stu(mk.dataset.tmk),o=toutState(s).r?.data,th=D.thesis.find(t=>t.student===s.id);if(!o)return;
