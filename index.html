@@ -266,7 +266,7 @@ const conf=(sid,key)=>REC.find(r=>r.type==='confirm'&&r.key===sid+':'+key)?.data
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 async function save(type,key,data,sid){
   const now=new Date().toISOString();
-  if((type==='plan'||type==='draft')&&data&&typeof data==='object'&&!Array.isArray(data))data={...data,_by:T()?ME.by:ME.sid,_at:now};
+  if((type==='plan'||type==='draft'||type==='event')&&data&&typeof data==='object'&&!Array.isArray(data))data={...data,_by:T()?ME.by:ME.sid,_at:now};
   const row={sid:(type==='plan'||type==='draft')?'teacher':sid||ME.sid,type,key,data,time:now};
   try{await api({action:'save',type,key,data,sid});const i=REC.findIndex(r=>r.sid===row.sid&&r.type===type&&r.key===key);i>=0?REC[i]=row:REC.push(row);toast(EN?'Saved':'已儲存 Saved');return true}
   catch(e){toast(EN?'Could not save, please retry':'儲存失敗，請再試一次 Could not save');return false}
@@ -525,7 +525,7 @@ const CF=[['date','舉辦','Conference','s'],['early','早鳥截止','Early-bird
 function events(){
   const ev=[];
   CONF().forEach(c=>CF.forEach(([k,a,b,w])=>{const sp=span(c[k]);if(sp)ev.push({d:w==='e'?sp.e:sp.s,end:k==='date'&&sp.e!==sp.s?sp.e:'',t:I(a,b)+CO()+c.name,go:'conferences',kind:k==='date'?'conf':'due'})}));
-  EVT().forEach(e=>{if(e.date)ev.push({d:e.date,t:e.title+(e.who?'（'+e.who+'）':''),note:e.note,go:'calendar',kind:'event',id:e.id})});
+  EVT().forEach(e=>{if(e.date)ev.push({d:e.date,t:e.title+(e.who?'（'+e.who+'）':''),note:e.note,go:'calendar',kind:'event',id:e.id,by:e._by})});
   D.papers.forEach(p=>{if(p.due)ev.push({d:p.due,t:I('論文期限','Paper deadline')+CO()+p.title,go:'papers',kind:'due'})});
   D.thesis.forEach(t=>{const n=stu(t.student)?.name||'';if(t.proposal)ev.push({d:t.proposal,t:n+' '+I('計畫書審查','proposal review'),go:'thesis',kind:'event'});if(t.defense)ev.push({d:t.defense,t:n+' '+I('學位口試','defense'),go:'thesis',kind:'event'})});
   return ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
@@ -1026,12 +1026,12 @@ function pCal(){
   const all=events(),t0=iso(today()),past=location.hash==='#calendar-past';
   const ev=all.filter(e=>past?(e.end||e.d)<t0:(e.end||e.d)>=t0);if(past)ev.reverse();
   let h=`<h1>${L('行事曆','Calendar')}</h1><p class="mute">${L('研討會的各項截止日會自動列入；其他事項可由老師新增。','Conference deadlines are added automatically; the advisor can add other events.')}</p>${T()?recNotice():''}
-  <p>${eb('event','','＋ 新增事項')} <a class="small" href="#${past?'calendar':'calendar-past'}" style="margin-left:8px">${past?I('看接下來的日期','Show upcoming'):I('看過去的日期','Show past dates')}</a></p>`;
+  <p>${T()?eb('event','','＋ 新增事項'):myMentees().length?ebx(true,'event','m-'+ME.sid+'-'+Date.now().toString(36),I('＋ 新增事項','＋ Add event')):''} <a class="small" href="#${past?'calendar':'calendar-past'}" style="margin-left:8px">${past?I('看接下來的日期','Show upcoming'):I('看過去的日期','Show past dates')}</a></p>`;
   if(!ev.length)return h+empty('沒有日期。','No dates.');
   let last='';h+='<ul class="rep">';
   ev.forEach(e=>{const m=e.d.slice(0,7);if(m!==last){h+=`<li style="border:0;padding:18px 0 4px"><b class="num" style="font-size:17px">${m.replace('-','/')}</b></li>`;last=m}
     const a=-ago(e.d);
-    h+=`<li><span class="d">${md(e.d)}${e.end?'–'+md(e.end):''}</span><span class="chip ${e.kind==='due'?'draft':e.kind==='event'?'ok':''}">${e.kind==='due'?I('截止','Deadline'):e.kind==='event'?I('事項','Event'):I('研討會','Conference')}</span> ${esc(e.t)}${a>=0&&a<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}${e.note?`<div class="small mute">${esc(e.note)}</div>`:''} ${e.id?eb('event',e.id):`<a class="small" href="#${e.go}">${I('查看','View')}</a>`}</li>`});
+    h+=`<li><span class="d">${md(e.d)}${e.end?'–'+md(e.end):''}</span><span class="chip ${e.kind==='due'?'draft':e.kind==='event'?'ok':''}">${e.kind==='due'?I('截止','Deadline'):e.kind==='event'?I('事項','Event'):I('研討會','Conference')}</span> ${esc(e.t)}${a>=0&&a<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}${e.note?`<div class="small mute">${esc(e.note)}</div>`:''} ${e.by&&stu(e.by)?`<span class="small mute">${I('建立','By')}${CO()}${whoName(e.by)}</span> `:''}${e.id?(T()?eb('event',e.id):String(e.id).startsWith('m-'+ME.sid+'-')?ebx(true,'event',e.id,I('編輯','Edit')):''):`<a class="small" href="#${e.go}">${I('查看','View')}</a>`}</li>`});
   return h+'</ul>';
 }
 /* ---------- 檢視權限：主持人勾選每個人可以看到哪些同學 ---------- */
