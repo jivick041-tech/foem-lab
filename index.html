@@ -521,8 +521,8 @@ function route(keep){
   const m=h.match(/^s-([a-z0-9-]+)$/);
   const key=m?'students':(PAGES.some(p=>p[0]===h)?h:h==='calendar-past'?'calendar':'overview');
   const nav=[...PAGES];if(ME.role==='student')nav.splice(1,0,['s-'+ME.sid,'我的頁面','My page']);
-  const ne=T()?newEdits().length:0;
-  $('#nav').innerHTML=nav.map(p=>`<a href="#${p[0]}" class="${p[0]===h||(p[0]===key&&!(m&&ME.role==='student'&&m[1]===ME.sid))?'on':''}">${L(p[1],p[2])}${p[0]==='students'&&ne?` <span class="chip draft" title="小主管的新修改">${ne}</span>`:''}</a>`).join('');
+  const ne=T()?newEdits().length:0,na=T()?aidNew().length:0;
+  $('#nav').innerHTML=nav.map(p=>`<a href="#${p[0]}" class="${p[0]===h||(p[0]===key&&!(m&&ME.role==='student'&&m[1]===ME.sid))?'on':''}">${L(p[1],p[2])}${p[0]==='overview'&&na?` <span class="chip draft" title="AI 研究助理未讀公告">${na}</span>`:''}${p[0]==='students'&&ne?` <span class="chip draft" title="小主管的新修改">${ne}</span>`:''}</a>`).join('');
   const y=window.scrollY;
   $('#main').innerHTML=m&&stu(m[1])?pStudent(stu(m[1])):({overview:pOverview,students:pStudents,literature:pLit,integration:pIntegration,gates:pGates,conferences:pConf,papers:pPapers,thesis:pThesis,calendar:pCal,roster:pRoster}[key]||pOverview)();
   after();window.scrollTo(0,keep===true?y:0);
@@ -591,6 +591,7 @@ function pOverview(){
   <div class="stat"><b>${D.readings.filter(r=>r.week===thisWeek()).length}</b><span>${L('本週推薦文獻','Papers recommended this week')}</span></div></div>`;
   {const tw=thisWeek(),by={};D.students.forEach(s=>{const d=meetOf(s);if(d)(by[d]=by[d]||[]).push(s)});const ks=Object.keys(by).sort();
    if(ks.length&&(T()||ME.role==='student'))h+=`<div class="tbox"><div class="lab">${I('本週週會','This week’s group meetings')}</div><ul>${ks.map(d=>`<li><b class="num">${MEETN[d][0]} ${md(addD(tw,+d-1))}</b> ${esc(MEETN[d][2])}${T()?`：${by[d].map(s=>{const ok=REC.some(r=>r.type==='self'&&r.sid===s.id&&r.key===tw);return`<a href="#s-${s.id}">${esc(s.name)}</a>${ok?' ✓':''}`}).join('、')}`:''}</li>`).join('')}</ul>${T()?`<p class="small mute" style="margin:4px 0 0">${I('✓ 表示本週自述已填。台科大組的成員請在「編輯基本資料」把週會改成週三。','✓ = self-report filed.')}</p>`:''}</div>`}
+  h+=aidBox();
   h+=toutPending();
   h+=aiPending();
   if(T()){
@@ -806,6 +807,14 @@ function aiSection(s){const ns=aiNotes(s.id),rs=aiRecs(s.id);if(!ns.length&&!rs.
    ${shown.length?`<h4 style="margin:10px 0 6px">${I('週報分析','Weekly analysis')}</h4>${shown.map(aiNoteHTML).join('')}`:''}`;
   const pend=T()?ns.filter(r=>!r.data?.pub).length:0;
   return{body,meta:`${ns.length} ${I('則分析','notes')}${pend?`・<b>${pend} ${I('待審','to review')}</b>`:''}`}}
+const AIDSEEN=()=>REC.find(r=>r.type==='seen'&&r.key===(ME.by||'teacher')+'|aid')?.data?.t||'';
+const aidList=()=>!T()?[]:REC.filter(r=>r.type==='aid'&&stu(r.key.split('|')[0])&&D.students.some(s=>s.id===r.key.split('|')[0])).map(r=>({r,s:stu(r.key.split('|')[0]),date:r.key.split('|')[1]||'',at:String(r.data?._at||r.time||'')})).sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at));
+const aidNew=()=>{const t=AIDSEEN();return aidList().filter(x=>x.at>t)};
+function aidBox(){const all=aidList();if(!all.length)return'';const t=AIDSEEN(),nw=all.filter(x=>x.at>t);
+  const show=(nw.length?nw:all).slice(0,30),days=[...new Set(show.map(x=>x.date))];
+  return`<div class="tbox"${nw.length?' style="border-color:var(--y,#c90)"':''}><div class="lab">📣 ${I('AI 研究助理公告（每晚週報摘要，只列您負責的成員）','AI assistant notices (nightly digest, your members only)')}${nw.length?`（<b>${nw.length}</b> ${I('則未讀','unread')}）`:`（${I('沒有未讀','all read')}）`}</div>
+  ${days.map(d=>`<p class="small" style="margin:6px 0 2px"><b class="num">${md(d)}</b></p><ul>${show.filter(x=>x.date===d).map(x=>`<li>${x.r.data.urgent?'⚠️ ':''}<a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a>：${esc(x.r.data.text||'')}${x.at>t?' <span class="chip draft">'+I('未讀','new')+'</span>':''}</li>`).join('')}</ul>`).join('')}
+  ${nw.length&&RSTATE==='ok'?`<button class="btn sm" type="button" data-aidseen>${I('標示為已讀','Mark as read')}</button>`:''}</div>`}
 function aiPending(){if(!T())return'';const xs=REC.filter(r=>r.type==='ai'&&!r.data?.pub).map(r=>({r,s:stu(r.key.split('|')[0])})).filter(x=>x.s).sort((a,b)=>String(b.r.data?._at).localeCompare(String(a.r.data?._at)));
   if(!xs.length)return'';return`<div class="tbox"><div class="lab">${I('AI 研究助理的週報分析（待您審閱）','AI analyses awaiting your review')}（${xs.length}）</div><ul>${xs.slice(0,15).map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a> <span class="num">${md(x.r.key.split('|')[1])}</span>：${esc(String(x.r.data.summary||'').slice(0,60))}${String(x.r.data.summary||'').length>60?'…':''}</li>`).join('')}</ul></div>`}
 function chainChips(s,pid,hasSelf){
@@ -1125,6 +1134,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('summary button'
   {const mk=e.target.closest('[data-tmk]');if(mk){const s=stu(mk.dataset.tmk),o=toutState(s).r?.data,th=D.thesis.find(t=>t.student===s.id);if(!o)return;
     if(th&&!confirm(I('會用大綱的章節取代目前的章節進度，確定嗎？','Replace current chapter tracker with the outline chapters?')))return;
     mk.disabled=true;if(await save('thesis',s.id,{proposal:th?.proposal||'',defense:th?.defense||'',chapters:o.chapters.map(c=>({name:c.name,status:'未開始',due:''}))})){applyOv();route(true);toast(I('已建立章節進度','Chapter tracker created'))}else mk.disabled=false;return}}
+  if(e.target.closest('[data-aidseen]')){e.target.disabled=true;if(await save('seen',(ME.by||'teacher')+'|aid',{t:new Date().toISOString()}))route(true);return}
   if(e.target.closest('[data-seen]')){e.target.disabled=true;if(await save('seen',ME.by||'teacher',{t:new Date().toISOString()}))route(true);return}
   {const ac=e.target.closest('[data-acct]');if(ac){const s=stu(ac.dataset.acct),st=ac.dataset.st;if(st!=='active'&&!confirm(`確定將 ${s?.name} 設為${ACCT[st][0]}？他的登入碼會立即失效，資料保留。`))return;ac.disabled=true;if(await save('acct',ac.dataset.acct,{status:st,date:iso(today())})){applyOv();route(true);toast(st==='active'?'已恢復登入':'已停用登入')}else ac.disabled=false;return}}
   {const rt=e.target.closest('[data-rtab]');if(rt){const b=rt.closest('.rtabs');b.dataset.on=rt.dataset.rtab;RTAB[b.dataset.sid]=rt.dataset.rtab;return}}
