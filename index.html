@@ -514,7 +514,7 @@ const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s
 const nmPlain=id=>{const s=stu(id)||D.names?.[id];return s?esc(EN&&s.en?s.en:s.name):esc(id)};
 
 /* ---------- 導覽 ---------- */
-const PAGES=[['overview','總覽','Overview'],['decide','決策清單','Decisions'],['students','成員','Members'],['fails','前車之鑑','Lessons learned'],['literature','文獻','Literature'],['integration','整合建議','Synergies'],['gates','關卡會議','Gate reviews'],['conferences','研討會','Conferences'],['papers','期刊投稿','Papers'],['thesis','學位論文','Thesis'],['calendar','行事曆','Calendar'],['roster','名冊','Roster']];
+const PAGES=[['overview','總覽','Overview'],['decide','決策清單','Decisions'],['students','成員','Members'],['fails','踩坑地圖','Pitfall map'],['literature','文獻','Literature'],['integration','整合建議','Synergies'],['gates','關卡會議','Gate reviews'],['conferences','研討會','Conferences'],['papers','期刊投稿','Papers'],['thesis','學位論文','Thesis'],['calendar','行事曆','Calendar'],['roster','名冊','Roster']];
 function route(keep){
   if(!D)return;
   const h=location.hash.slice(1)||(ME.role==='student'?'s-'+ME.sid:'overview');
@@ -889,11 +889,11 @@ function waitBox(s,own){const rs=recsOf('wait',s.id).filter(r=>!r.data.done).sor
   if(own&&RSTATE==='ok')b+=`<details class="cl"><summary class="small">${I('＋ 記錄一件正在等的事','＋ Add something you are waiting for')}</summary><form class="qf" data-waitform style="margin-top:6px"><label>${I('在等什麼','What')}<input name="what" required placeholder="${I('例如：XPS 量測結果','e.g. XPS results')}"></label><label>${I('等誰／哪個單位','Who')}<input name="who" placeholder="${I('例如：貴儀中心、國原院','e.g. core facility, partner lab')}"></label><label>${I('從哪天開始等','Since')}<input type="date" name="since" value="${iso(today())}"></label><button class="btn" type="submit">${I('儲存','Save')}</button></form></details><p class="small mute" style="margin:4px 0 0">${I('等超過 14 天會自動列進老師的決策清單。','Items waiting over 14 days go to the advisor’s decision list.')}</p>`;
   return b}
 
-/* ④ 前車之鑑：全實驗室共享的負結果 */
-const negForm=s=>`<details class="cl"><summary class="small">${I('＋ 留下一則前車之鑑','＋ Add a lesson learned')}</summary><form class="qf" data-negform style="margin-top:6px"><label>${I('試了什麼','What was tried')}<input name="what" required></label><label>${I('條件','Conditions')}<textarea name="cond"></textarea></label><label>${I('結果','Result')}<textarea name="result"></textarea></label><label>${I('可能原因／下次怎麼避免','Likely cause / how to avoid')}<textarea name="why"></textarea></label><button class="btn" type="submit">${I('儲存（全實驗室看得到）','Save (visible to the whole lab)')}</button></form></details>`;
+/* ④ 踩坑地圖：全實驗室共享的負結果 */
+const negForm=s=>`<details class="cl"><summary class="small">${I('＋ 標記一個坑','＋ Mark a pitfall')}</summary><form class="qf" data-negform style="margin-top:6px"><label>${I('試了什麼','What was tried')}<input name="what" required></label><label>${I('條件','Conditions')}<textarea name="cond"></textarea></label><label>${I('結果','Result')}<textarea name="result"></textarea></label><label>${I('可能原因／下次怎麼避免','Likely cause / how to avoid')}<textarea name="why"></textarea></label><button class="btn" type="submit">${I('儲存（全實驗室看得到）','Save (visible to the whole lab)')}</button></form></details>`;
 const negItem=(r,me)=>{const s=stu(r.sid),d=r.data;return`<li style="margin-bottom:8px"><b>${esc(d.what)}</b> <span class="small mute">${s?nm(s):''}・${md(String(r.time).slice(0,10))}${s?.group&&GRP[s.group]?'・'+GRP[s.group][0]:''}</span>${d.cond?`<br><span class="small">${I('條件','Conditions')}：${esc(d.cond)}</span>`:''}${d.result?`<br><span class="small">${I('結果','Result')}：${esc(d.result)}</span>`:''}${d.why?`<br><span class="small">${I('原因／建議','Cause / advice')}：${esc(d.why)}</span>`:''}${me&&RSTATE==='ok'?` <button class="btn ghost sm" type="button" data-negdel="${esc(r.key)}">${I('刪除','Delete')}</button>`:''}</li>`};
 function pFails(){const rs=REC.filter(r=>r.type==='neg'&&!r.data?.deleted).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
-  let h=`<h1>${L('前車之鑑','Lessons learned')}</h1><p class="small mute">${I('前人踩過的坑，後人繞道而行。把試過但失敗的條件與可能原因留下來，學弟妹就不必重蹈覆轍。全實驗室都看得到。','Record failed conditions and likely causes so others do not repeat them. Visible to the whole lab.')}</p>`;
+  let h=`<h1>${L('踩坑地圖','Pitfall map')}</h1><p class="small mute">${I('你踩過的坑，標在地圖上，大家就能繞道走。把試過但失敗的條件與可能原因記下來，學弟妹就不用再踩一次。全實驗室都看得到。','Record failed conditions and likely causes so others do not repeat them. Visible to the whole lab.')}</p>`;
   if(ME.role==='student')h+=negForm();
   const gs=[...GKEYS,''];h+=rs.length?gs.map(g=>{const xs=rs.filter(r=>{const s=stu(r.sid);return g?s?.group===g:!GKEYS.includes(s?.group)});return xs.length?`<h2>${g?GRP[g][0]:I('其他','Other')}</h2><ul>${xs.map(r=>negItem(r,r.sid===ME.sid)).join('')}</ul>`:''}).join(''):empty('還沒有紀錄。','Nothing yet.');
   return h}
@@ -907,7 +907,7 @@ function workbench(s,own){const dm=decMine(s);
   <h4 style="margin:10px 0 6px">${Li('關鍵數據','Key data')}</h4>${kdBox(s,own)}
   <h4 style="margin:14px 0 6px">${Li('實驗設計卡','Experiment design cards')}</h4>${xdBox(s,own)}
   <h4 style="margin:14px 0 6px">${Li('等待中','Waiting on')}</h4>${waitBox(s,own)}
-  <h4 style="margin:14px 0 6px">${Li('前車之鑑','Lessons learned')}</h4>${(()=>{const rs=recsOf('neg',s.id);return rs.length?`<ul>${rs.map(r=>negItem(r,own)).join('')}</ul>`:''})()}${own&&RSTATE==='ok'?negForm():''}<p class="small"><a href="#fails">${I('看全實驗室的紀錄 →','See the whole lab’s list →')}</a></p>`}
+  <h4 style="margin:14px 0 6px">${Li('踩坑地圖','Pitfall map')}</h4>${(()=>{const rs=recsOf('neg',s.id);return rs.length?`<ul>${rs.map(r=>negItem(r,own)).join('')}</ul>`:''})()}${own&&RSTATE==='ok'?negForm():''}<p class="small"><a href="#fails">${I('看全實驗室的紀錄 →','See the whole lab’s list →')}</a></p>`}
 
 /* ① 老師決策清單 */
 const DACT={ok:['同意','Approve'],redir:['改方向','Change direction'],meet:['面談','Meet'],done:['已處理','Handled']};
