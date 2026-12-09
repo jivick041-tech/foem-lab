@@ -638,11 +638,11 @@ const QS=[['gist','① 一句話重點（60 字內）：解決什麼問題、用
   ['critique','我同意嗎？推論有沒有跳躍、缺了什麼對照實驗','Do I agree? Any leaps in reasoning or missing controls?'],['questions','我還不懂、想在組會上問的問題','What I still do not understand / want to ask at group meeting']];
 const coreOk=a=>!!(a&&['gist','evidence','relevance'].every(k=>String(a[k]||'').trim()));
 const legacyA=a=>a?{...a,gist:a.gist||'',background:a.background||[a.prior].filter(Boolean).join('\n'),critique:a.critique||a.limits||''}:a;
-function qForm(id,a,share,extra){
+function qForm(id,a,share,extra,pub){
   a=legacyA(a);const g=stu(ME.sid)?.group,hint=EVH[g];
   return `<form class="qf" data-form="${esc(id)}">${extra||''}<p class="small mute" style="margin:0">${L('①②③ 必答，寫完才算讀完；其餘選答，碩二與博士生建議寫。','Questions ①②③ are required to count as read; the rest are optional (recommended for M2 and PhD).')}</p>
   ${QS.map(q=>`<label>${tx({zh:q[1],en:q[2]})}${q[3]?' <span class="chip draft" style="font-size:11px">'+I('必答','Required')+'</span>':''}<textarea name="${q[0]}" ${q[0]==='gist'?'maxlength="60"':''} placeholder="${q[0]==='evidence'&&hint?esc(I(...hint)):''}">${esc(a?.[q[0]]||'')}</textarea></label>`).join('')}
-  <label class="chk" style="font-weight:400"><input type="checkbox" name="share" ${share!==false?'checked':''}> ${I('分享給實驗室','Share with the lab')}</label>
+  ${pub?`<p class="small mute" style="margin:0">${I('自選文獻會公開給全實驗室。','Self-selected papers are visible to the whole lab.')}</p>`:`<label class="chk" style="font-weight:400"><input type="checkbox" name="share" ${share!==false?'checked':''}> ${I('分享給實驗室','Share with the lab')}</label>`}
   <div><button class="btn" type="submit" ${RSTATE!=='ok'?'disabled':''}>${I('儲存心得','Save notes')}</button></div></form>`;
 }
 function qFormOld(id,a,share,extra){
@@ -660,15 +660,21 @@ function recCard(r,opts){
   if(T()){const st=r.students.map(id=>{const x=rec(id,'read',r.id);return`${x?.data?.done&&coreOk(x.data.a)?'✅':x?.data?.done?'🟡':'⬜'} ${nmPlain(id)}`}).join('　');h+=`<p class="small mute" style="margin-top:8px">${st}</p>${eb('reading',r.id,'審閱／編輯',rdX(r))}`}
   return h+'</div>';
 }
+function libTable(s){const xs=REC.filter(x=>x.sid===s.id&&(x.type==='read'&&x.data.done||x.type==='own'&&!x.data.deleted)).sort((a,b)=>String(b.time).localeCompare(String(a.time)));if(!xs.length)return'';
+  const row=x=>{const r=x.type==='read'?D.readings.find(y=>y.id===x.key):null,t=x.type==='own'?x.data.title:r?.title||x.key,src=x.type==='own'?x.data.source:r?.source,lk=x.type==='own'?x.data.link:r?.link,c=rdConf(s.id,x.key);
+    return`<tr data-lib="${esc((t+' '+(src||'')+' '+(x.data.a?.gist||'')).toLowerCase())}"><td class="num">${esc(String(x.time).slice(0,10))}</td><td>${lk&&/^https?:\/\//.test(lk)?`<a href="${esc(lk)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}<br><span class="small mute">${esc(src||'')} · ${x.type==='own'?I('自選','Self-selected'):I('推薦','Recommended')}</span></td><td class="small">${esc(x.data.a?.gist||'')}</td><td class="small">${coreOk(x.data.a)?`<span class="chip ${c[1]}">${c[0]}</span>`:`<span class="chip draft">${I('必答未完成','Incomplete')}</span>`}</td></tr>`};
+  return`<h4 style="margin:16px 0 6px">${Li('我的文獻庫','Paper library')}（${xs.length}）</h4><input type="search" data-libq placeholder="${I('搜尋題目、期刊、重點','Search title, journal, gist')}" style="width:100%;max-width:360px;margin-bottom:6px"><table class="tbl small" style="width:100%"><thead><tr><th>${I('日期','Date')}</th><th>${I('論文','Paper')}</th><th>${I('一句話重點','Gist')}</th><th>${I('確認','Status')}</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`}
 function noteCard(x){
   const r=D.readings.find(y=>y.id===x.key),title=x.type==='own'?x.data.title:r?.title;
   return `<div class="card lit"><div class="small"><span class="chip">${nmPlain(x.sid)}</span> ${x.type==='own'?`<span class="chip">${I('自選','Self-selected')}</span>`:''} <span class="num mute">${esc(String(x.time).slice(0,10))}</span>${T()&&!x.data.share?` <span class="chip draft">${I('未分享','Not shared')}</span>`:''}</div>
-  <h3>${esc(title)}</h3>${x.type==='own'&&x.data.source?`<p class="small mute">${esc(x.data.source)}</p>`:''}
-  ${coreOk(x.data.a)?'':`<p class="small"><span class="chip draft">${I('必答題未完成','Required answers missing')}</span></p>`}${[...QS,...QS_OLD.filter(o=>!QS.some(q=>q[0]===o[0]))].filter(q=>x.data.a?.[q[0]]).map(q=>`<p><b>${tx({zh:q[1].split('：')[0].split('（')[0].split('？')[0],en:q[2].split(':')[0].split(' (')[0]})}</b><br><span style="white-space:pre-line">${esc(x.data.a[q[0]])}</span></p>`).join('')}${x.sid&&stu(x.sid)&&x.type==='read'&&(T()||mentee(stu(x.sid))||self(stu(x.sid)))?cmts(stu(x.sid),'R'+x.key):''}</div>`;
+  <h3>${esc(title)}</h3>${x.type==='own'&&(x.data.source||x.data.link)?`<p class="small mute">${esc(x.data.source||'')}${x.data.link&&/^https?:\/\//.test(x.data.link)?` · <a href="${esc(x.data.link)}" target="_blank" rel="noopener">${/doi\.org\//.test(x.data.link)?'DOI ↗':I('下載 ↗','Download ↗')}</a>`:''}</p>`:''}${coreOk(x.data.a)?`<p class="small" style="margin:0 0 4px"><span class="chip ${rdConf(x.sid,x.key)[1]}">${rdConf(x.sid,x.key)[0]}</span></p>`:''}
+  ${coreOk(x.data.a)?'':`<p class="small"><span class="chip draft">${I('必答題未完成','Required answers missing')}</span></p>`}${[...QS,...QS_OLD.filter(o=>!QS.some(q=>q[0]===o[0]))].filter(q=>x.data.a?.[q[0]]).map(q=>`<p><b>${tx({zh:q[1].split('：')[0].split('（')[0].split('？')[0],en:q[2].split(':')[0].split(' (')[0]})}</b><br><span style="white-space:pre-line">${esc(x.data.a[q[0]])}</span></p>`).join('')}${x.sid&&stu(x.sid)&&(T()||mentee(stu(x.sid))||self(stu(x.sid)))?cmts(stu(x.sid),'R'+x.key):''}${x.type==='own'&&x.sid===ME.sid&&RSTATE==='ok'?`<details class="cl"><summary class="small">${I('修改這篇','Edit')}</summary>${qForm(x.key,x.data.a,true,ownFields(x.data),true)}<button class="btn ghost sm" type="button" data-owndel="${esc(x.key)}">${I('刪除這篇','Delete')}</button></details>`:''}</div>`;
 }
-const notesOf=sid=>REC.filter(x=>(x.type==='read'&&x.data.done&&x.data.a&&Object.values(x.data.a).some(Boolean)||x.type==='own')&&(!sid||x.sid===sid)).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+const notesOf=sid=>REC.filter(x=>(x.type==='read'&&x.data.done&&x.data.a&&Object.values(x.data.a).some(Boolean)||x.type==='own'&&!x.data.deleted)&&(!sid||x.sid===sid)).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+const ownFields=(o={})=>`<label>${I('題目','Title')}<input type="text" name="title" required value="${esc(o.title||'')}"></label><label>${I('期刊、年份','Journal, year')}<input type="text" name="source" value="${esc(o.source||'')}"></label><label>${I('下載連結（DOI 或 PDF 網址）','Link (DOI or PDF URL)')}<input type="url" name="link" value="${esc(o.link||'')}" placeholder="https://"></label>`;
 const ownForm=()=>`<details class="card" style="margin-top:14px"><summary style="cursor:pointer;font-weight:500">${I('＋ 新增自己讀的文獻','+ Add a paper I read')}</summary>
-  ${qForm('own-new',null,true,`<label>${I('題目','Title')}<input type="text" name="title" required></label><label>${I('期刊、年份或 DOI','Journal, year or DOI')}<input type="text" name="source"></label>`)}</details>`;
+  ${qForm('own-new',null,true,ownFields(),true)}</details>`;
+const rdConf=(sid,key)=>{const o=okBy(sid,'R'+key);return o.t?['✓ '+I('老師已確認讀完','Confirmed by advisor'),'ok']:o.m?['✓ '+I('學長姐已確認讀完','Confirmed by mentor'),'ok']:[I('待確認','Not yet confirmed'),'']};
 
 /* ---------- 個人頁 ---------- */
 const PSL={doing:['進行中','In progress'],todo:['未開始','Not started'],hold:['暫緩／待確認','On hold'],done:['完成','Done'],stopped:['已停止','Stopped']};
@@ -1090,7 +1096,7 @@ function pStudent(s){
   {const ai=canSee?aiSection(s):null;if(ai)h+=sec(K('ai'),Li('AI 研究助理','AI research assistant'),ai.body,{meta:ai.meta});}
   /* ④ 文獻 */
   {const recs=readsFor(s.id),wk=recs.filter(r=>r.week===thisWeek()).length,nts=notesOf(s.id);
-   h+=sec(K('read'),Li('文獻','Literature'),(own?recNotice():'')+`<h4 style="margin:0 0 8px">${Li('推薦閱讀','Recommended')}</h4>`+(recs.length?`<div class="cards">${recs.map(r=>recCard(r,{})).join('')}</div>`:empty('目前沒有推薦文獻。','No recommendations yet.'))+(own?ownForm():'')+`<h4 style="margin:16px 0 8px">${Li('閱讀心得','Reading notes')}</h4>`+(nts.length?`<div class="cards">${nts.map(noteCard).join('')}</div>`:empty('還沒有閱讀心得。','No reading notes yet.')),{meta:`${recs.length} ${I('篇推薦','recommended')}・${nts.length} ${I('篇心得','notes')}${wk?`・<span class="chip draft">${I('本週','This week')} ${wk}</span>`:''}`});}
+   h+=sec(K('read'),Li('文獻','Literature'),(own?recNotice():'')+`<h4 style="margin:0 0 8px">${Li('推薦閱讀','Recommended')}</h4>`+(recs.length?`<div class="cards">${recs.map(r=>recCard(r,{})).join('')}</div>`:empty('目前沒有推薦文獻。','No recommendations yet.'))+(own?ownForm():'')+libTable(s)+`<h4 style="margin:16px 0 8px">${Li('閱讀心得','Reading notes')}</h4>`+(nts.length?`<div class="cards">${nts.map(noteCard).join('')}</div>`:empty('還沒有閱讀心得。','No reading notes yet.')),{meta:`${recs.length} ${I('篇推薦','recommended')}・${nts.length} ${I('篇心得','notes')}${wk?`・<span class="chip draft">${I('本週','This week')} ${wk}</span>`:''}`});}
   if(canSee)h+=sec(K('wb'),Li('研究工作台','Research workbench'),workbench(s,own&&ME.role==='student'),{meta:`${recsOf('kd',s.id).length} ${I('筆數據','data points')}・${recsOf('wait',s.id).filter(r=>!r.data.done).length} ${I('件等待中','waiting')}`});
   /* ⑤ 成果與期限 */
   {const cf=CONF().filter(c=>(c.students||[]).some(n=>isMe(s,n))),at=ATT().filter(a=>isMe(s,a.person)),aw=AWD().filter(a=>isMe(s,a.winner));
@@ -1258,11 +1264,13 @@ document.addEventListener('change',async e=>{
     route(true)}
 });
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
+document.addEventListener('input',e=>{const q=e.target.closest?.('[data-libq]');if(!q)return;const v=q.value.trim().toLowerCase();q.nextElementSibling.querySelectorAll('tr[data-lib]').forEach(r=>r.style.display=!v||r.dataset.lib.includes(v)?'':'none')});
 let DRAG=null;
 document.addEventListener('dragstart',e=>{const g=e.target.closest?.('.drag');if(!g)return;DRAG=g.closest('.row');DRAG.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','')}catch(_){}});
 document.addEventListener('dragover',e=>{if(!DRAG)return;const r=e.target.closest?.('.rows .row');if(!r||r===DRAG||r.parentNode!==DRAG.parentNode)return;e.preventDefault();document.querySelectorAll('.row.over').forEach(x=>x.classList.remove('over'));r.classList.add('over');const b=r.getBoundingClientRect();r.parentNode.insertBefore(DRAG,e.clientY>b.top+b.height/2?r.nextSibling:r)});
 document.addEventListener('dragend',()=>{if(DRAG)DRAG.classList.remove('dragging');DRAG=null;document.querySelectorAll('.row.over').forEach(x=>x.classList.remove('over'))});
 document.addEventListener('click',async e=>{if(e.target.closest('summary button'))e.preventDefault();
+  {const x=e.target.closest('[data-owndel]');if(x){const r=REC.find(y=>y.type==='own'&&y.sid===ME.sid&&y.key===x.dataset.owndel);if(r&&confirm(I('刪除這篇自選文獻？','Delete this paper?'))){x.disabled=true;if(await save('own',r.key,{...r.data,deleted:true}))route(true)}return}}
   {const mv=e.target.closest('[data-mv]');if(mv){const r=mv.closest('.row');if(+mv.dataset.mv<0){const p=r.previousElementSibling;if(p&&p.classList.contains('row'))r.parentNode.insertBefore(r,p)}else{const n=r.nextElementSibling;if(n&&n.classList.contains('row'))r.parentNode.insertBefore(n,r)}return}}
   if(e.target.closest('[data-coadd]')){e.target.closest('form').querySelector('[data-corows]').insertAdjacentHTML('beforeend',coRow({}));return}
   if(e.target.closest('[data-codel]')){e.target.closest('.corow').remove();return}
@@ -1306,11 +1314,12 @@ document.addEventListener('submit',async e=>{
   const ff=e.target.closest('[data-fbform]');if(ff){e.preventDefault();const ffd=new FormData(ff),text=String(ffd.get('text')||'').trim(),light=String(ffd.get('light')||''),okc=ffd.get('ok')==='on';if(!text&&!light&&!okc)return;const b=ff.querySelector('button');b.disabled=true;
     const k=ff.dataset.fbform;if(await save('mfb',k,{text,ok:okc,...(light?{light}:{})})){const r=REC.find(x=>x.type==='mfb'&&x.key===k);if(r)r.sid=T()?'teacher':ME.sid;if(r&&T())r.data._by=ME.by;route(true)}else b.disabled=false;return}
   const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
-  const fd=new FormData(f),a={...(f.dataset.form!=='own-new'?(rec(ME.sid,'read',f.dataset.form)?.data?.a||{}):{})};QS.forEach(q=>a[q[0]]=String(fd.get(q[0])||'').trim());
+  const fd=new FormData(f),a={...(f.dataset.form.startsWith('own-')?(REC.find(x=>x.type==='own'&&x.sid===ME.sid&&x.key===f.dataset.form)?.data?.a||{}):(rec(ME.sid,'read',f.dataset.form)?.data?.a||{}))};QS.forEach(q=>a[q[0]]=String(fd.get(q[0])||'').trim());
   const share=fd.get('share')==='on',btn=f.querySelector('button');btn.disabled=true;
   let ok;
-  if(f.dataset.form==='own-new'){const title=String(fd.get('title')||'').trim();if(!title){btn.disabled=false;return}
-    ok=await save('own','own-'+Date.now(),{title,source:String(fd.get('source')||'').trim(),a,share});}
+  if(f.dataset.form==='own-new'||f.dataset.form.startsWith('own-')){const title=String(fd.get('title')||'').trim();if(!title){btn.disabled=false;return}
+    const key=f.dataset.form==='own-new'?'own-'+Date.now():f.dataset.form,old=f.dataset.form==='own-new'?{}:(REC.find(x=>x.type==='own'&&x.sid===ME.sid&&x.key===key)?.data||{});
+    ok=await save('own',key,{...old,title,source:String(fd.get('source')||'').trim(),link:String(fd.get('link')||'').trim(),a,share:true});}
   else ok=await save('read',f.dataset.form,{done:true,a,share});
   btn.disabled=false;if(ok)route(true);
 });
