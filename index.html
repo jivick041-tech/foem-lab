@@ -374,7 +374,7 @@ const F={
   conf:[['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['early','早鳥日'],['regDue','報名截止日'],['submitDue','投稿期限'],['notice','摘要接受通知日'],['reimburseDue','核銷截止期限'],['owner','負責人'],['students','學生（以逗號分隔）','list'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   attend:[['scope','國內／國際','sel',['國內','國際']],['conf','研討會名稱'],['date','舉辦日期'],['organizer','主辦單位'],['person','參與人'],['topic','論文主題'],['authors','作者序列','area'],['award','得獎資訊'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
-  event:[['date','日期','date'],['title','事項'],['who','相關同學（以逗號分隔，會出現在他們的工作期限）'],['note','備註','area']],
+  event:[['date','日期','date'],['title','事項'],['who','參加的人（勾選後會出現在他們的工作期限）','ppl'],['note','備註','area']],
   sinfo:[['name','姓名'],['en','英文名'],['group','研究群組','sel',['none','psc','opd','bio']],['lang','顯示語言','sel',SEL.lang],['degree','身分（如碩二、博士後、研究助理）'],['coAdvisor','共同指導'],['readingRequired','每週必讀一篇','chk']],
   tpriv:[['status','燈號','sel',SEL.status],['assess','整體評估','area'],['discuss','建議討論（一行一項）','area'],['risks','風險與議題','rows',[['text','內容'],['since','開始日期','date'],['state','狀態','sel',['未解決','待確認','已解決']]]],['note','老師備註','area']],
   sadv:[['text','後續研究建議（學生看得到）','area']],
@@ -405,6 +405,9 @@ function field([k,a,t,o],v){
   if(t==='area')return`<label>${a}<textarea name="${k}">${esc(Array.isArray(v)?v.join('\n'):v??'')}</textarea></label>`;
   if(t==='chk')return`<label class="chk" style="font-weight:400"><input type="checkbox" name="${k}" ${v?'checked':''}> ${a}</label>`;
   if(t==='list')return`<label>${a}<input type="text" name="${k}" value="${esc(Array.isArray(v)?v.map(x=>stu(x)?.name||x).join(', '):v??'')}"></label>`;
+  if(t==='ppl'){const on=new Set(String(v||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean));const has=s=>[...on].some(n=>isMe(s,n));
+    const grp=[...GKEYS,''].map(g=>{const ss=D.students.filter(s=>(s.group||'')===(g==='none'?'':g)||(!g&&!GKEYS.includes(s.group)));return ss.length?`<div class="small mute" style="margin:6px 0 2px">${g?GRP[g][0]:'其他'} <a href="#" data-pplall="${g||'x'}">全選</a></div><div data-pplg="${g||'x'}" style="display:flex;flex-wrap:wrap;gap:4px 12px">${ss.map(s=>`<label class="chk" style="font-weight:400"><input type="checkbox" name="${k}" value="${esc(s.name)}" ${has(s)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div>`:''}).join('');
+    return`<div class="rows"><div class="rl">${a}</div>${grp}</div>`}
   if(t==='rows')return`<div class="rows" data-rows="${k}"><div class="rl">${a}</div>${(v||[]).map(r=>rowHTML(o,r)).join('')}<button type="button" class="btn ghost sm" data-addrow="${k}">＋ 新增一列</button></div>`;
   return`<label>${a}<input type="${t==='date'?'date':'text'}" name="${k}" value="${esc(v??'')}" placeholder="${esc(o||'')}"></label>`;
 }
@@ -427,6 +430,7 @@ async function saveEdit(del,draftOnly){
   window._delOk=0;$('#dlgDel').textContent='刪除';
   if(!del)F[type].forEach(([k,,t,o])=>{
     if(t==='rows'){d[k]=[...$('#dlgF').querySelectorAll(`[data-rows="${k}"] .row`)].map(r=>{const o2={};r.querySelectorAll('[data-k]').forEach(i=>o2[i.dataset.k]=i.value.trim());return o2}).filter(o2=>Object.values(o2).some(Boolean));return}
+    if(t==='ppl'){d[k]=fd.getAll(k).join('、');return}
     const v=fd.get(k);d[k]=t==='chk'?v==='on':t==='list'?String(v||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean):String(v??'').trim()});
   if(type==='mlist'){const ids=d.ids.map(sidByName).filter(stu);if(await save('mentor','_list',{ids})){$('#dlg').close();route(true)}return}
   if(type==='projm'||type==='prof'){const ok=type==='prof'?await save('prof','info',d):await save('plan',id,{...EDIT.cur,tasks:d.tasks});if(ok){$('#dlg').close();applyOv();route(true)}return}
@@ -566,7 +570,7 @@ function subGrid(){
   return `<h2>${Li('週報繳交紀錄','Weekly report submissions')}</h2><div class="scroll"><table class="grid">${h}</table></div>`;
 }
 function mentorBox(){const mm=myMentees();if(!mm.length)return'';
-  return `<div class="tbox"><div class="lab">${I('你帶領的同學','Students you mentor')}</div><ul>${mm.map(s=>{const lv=dueLight(s),c=checkout(s.id),lw=REC.filter(r=>r.type==='self'&&r.sid===s.id).map(r=>r.key).sort().pop();return`<li><a href="#s-${s.id}">${nm(s)}</a>　${lv?`<i class="dot ${lv}"></i> `:''}<span class="small mute">${I('最新自述','Latest self-report')} ${lw?md(lw):'—'}${c.self||c.ok?`・${I('離校檢核','Checkout')} ${c.ok}/${c.items.length}`:''}</span></li>`}).join('')}</ul></div>`}
+  return toutPending()+`<div class="tbox"><div class="lab">${I('你帶領的同學','Students you mentor')}</div><ul>${mm.map(s=>{const lv=dueLight(s),c=checkout(s.id),lw=REC.filter(r=>r.type==='self'&&r.sid===s.id).map(r=>r.key).sort().pop();return`<li><a href="#s-${s.id}">${nm(s)}</a>　${lv?`<i class="dot ${lv}"></i> `:''}<span class="small mute">${I('最新自述','Latest self-report')} ${lw?md(lw):'—'}${c.self||c.ok?`・${I('離校檢核','Checkout')} ${c.ok}/${c.items.length}`:''}</span></li>`}).join('')}</ul></div>`}
 function pOverview(){
   const ev=events().filter(e=>{const a=-ago(e.d);return a>=0&&a<=30});
   const g=D.gates[D.gates.length-1];
@@ -577,6 +581,7 @@ function pOverview(){
   <div class="stat"><b>${g?tx(g.state):'—'}</b><span>${L((g?g.month+' ':'')+'關卡會議','Gate review')}</span></div>
   <div class="stat"><b>${ev.length}</b><span>${L('30 天內的截止日','Deadlines in 30 days')}</span></div>
   <div class="stat"><b>${D.readings.filter(r=>r.week===thisWeek()).length}</b><span>${L('本週推薦文獻','Papers recommended this week')}</span></div></div>`;
+  h+=toutPending();
   if(T()){
     h+=editsBox();
     {const sd=D.students.flatMap(s=>decideOf(s).map(r=>({s,r}))).sort((a,b)=>b.r.key.localeCompare(a.r.key)),gr=g?g.rows.filter(r=>!r.decision):[];
@@ -724,6 +729,49 @@ const mineP=(s,type,key)=>REC.find(r=>r.type===type&&r.sid===s.id&&r.key===key)?
 const pbox=(key,head,body,open)=>`<details class="proj" data-sec="${esc(key)}" ${(OPEN[key]??open)?'open':''}><summary><span class="pt"><b>${head[0]}</b></span><span class="pm">${head[1]||''}</span></summary><div class="pb">${body}</div></details>`;
 const due=(d,done,need)=>done?`<span class="chip ok">${I('已繳交','Submitted')}</span>`:need?`<span class="chip ${-ago(d)<0?'bad':'draft'}">${-ago(d)<0?I('逾期','Overdue'):I('截止','Due')+' '+md(d)}</span>`:'';
 const isStaffId=id=>!stu(id);
+
+/* ---------- 學位論文大綱：成員構思填寫 → 學長姐確認 → 老師確認 → 開始撰寫 ---------- */
+const TCH0=['緒論','文獻回顧','實驗方法','結果與討論','結論與未來工作'];
+function toutState(s){
+  const r=REC.find(x=>x.type==='tout'&&x.sid===s.id);if(!r||!r.data)return{r:null,st:'none'};
+  const t0=String(r.time||''),hasM=mentorsOf(s.id).length>0;
+  const oks=REC.filter(x=>x.type==='mfb'&&x.key.split('|')[0]===s.id&&x.key.split('|')[1]==='T'&&x.data?.ok);
+  const fresh=oks.filter(x=>String(x.time)>=t0),stale=oks.length>fresh.length;
+  const mOk=fresh.some(x=>!isStaffId(x.key.split('|')[2])),tOk=fresh.some(x=>isStaffId(x.key.split('|')[2]));
+  const st=tOk?'ok':hasM&&!mOk?'mentor':'teacher';
+  return{r,st,mOk,tOk,hasM,stale:stale&&!tOk};
+}
+const TST={none:['尚未填寫大綱','No outline yet',''],mentor:['待學長姐確認','Waiting for mentor','draft'],teacher:['待老師確認','Waiting for advisor','draft'],ok:['✓ 已確認，可以開始撰寫','✓ Approved — start writing','ok']};
+function toutBox(s){
+  const {r,st,mOk,tOk,hasM,stale}=toutState(s),o=r?.data||null,own=ME.role==='student'&&ME.sid===s.id&&RSTATE==='ok';
+  const chip=c=>`<span class="chip ${c[2]}">${I(c[0],c[1])}</span>`;
+  const steps=o?`<span class="small mute">${I('成員','Member')} ✓${hasM?`・${I('學長姐','Mentor')} ${mOk?'✓':'○'}`:''}・${I('老師','Advisor')} ${tOk?'✓':'○'}</span>`:'';
+  const aims=(s.projects||[]).filter(p=>p.kind!=='side').map(p=>p.title).filter(Boolean);
+  let b=`<p style="margin:0 0 8px">${chip(TST[st])} ${steps}${r?` <span class="small mute num">${I('最後修改','Last edited')}${CO()}${fmtAt(r.time)}</span>`:''}</p>`;
+  if(stale)b+=`<div class="notice small">${I('大綱在確認後又修改過，需要重新確認。','The outline changed after it was approved; it needs to be confirmed again.')}</div>`;
+  if(o)b+=`<p style="margin:0"><b>${esc(o.title||'')}</b>${o.titleEn?`<br><span class="small mute">${esc(o.titleEn)}</span>`:''}</p>${o.why?`<p class="small" style="white-space:pre-line;margin:6px 0"><b>${I('研究動機與要回答的問題','Motivation and questions')}</b>${CO()}${esc(o.why)}</p>`:''}
+   <ol class="small" style="margin:6px 0 0;padding-left:22px">${(o.chapters||[]).map(c=>`<li style="margin-bottom:6px"><b>${esc(c.name)}</b>${c.aims?` <span class="mute">（${I('對應','Covers')}${CO()}${esc(c.aims)}）</span>`:''}${c.points?`<div style="white-space:pre-line">${esc(c.points)}</div>`:''}</li>`).join('')}</ol>`;
+  else if(!own)b+=`<p class="small mute">${I('成員尚未填寫論文大綱。','No outline submitted yet.')}</p>`;
+  if(own){const ch=o?.chapters?.length?o.chapters:TCH0.map(n=>({name:n,points:'',aims:''}));
+    const fs=c=>`<fieldset class="tch" style="border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;margin:0 0 8px"><input name="cn" value="${esc(c.name)}" placeholder="${I('章節名稱','Chapter title')}" style="font-weight:600"> <input name="ca" value="${esc(c.aims||'')}" placeholder="${I('對應的研究目標或數據（選填）','Related aim or data (optional)')}"><textarea name="cp" rows="3" placeholder="${I('這一章要寫的重點，每行一項','Key points for this chapter, one per line')}">${esc(c.points||'')}</textarea></fieldset>`;
+    b+=`<details class="cl" ${o?'':'open'} style="margin-top:10px"><summary>${o?I('修改大綱','Edit outline'):I('填寫論文大綱','Write your outline')}</summary>
+    <form class="qf" data-tform style="margin-top:8px"><p class="small mute">${I('先構思論文題目與各章要寫什麼。送出後學長姐與老師會確認；確認後就可以開始撰寫。確認後再修改，需要重新確認。','Draft the title and what each chapter covers. Your mentor and advisor will confirm it; after that you can start writing. Editing after approval needs a new confirmation.')}${aims.length?`<br>${I('你的研究目標','Your research aims')}${CO()}${aims.map(esc).join('；')}`:''}</p>
+    <label>${I('論文題目（中文）','Thesis title (Chinese)')}<input name="title" value="${esc(o?.title||'')}" required></label>
+    <label>${I('論文題目（英文）','Thesis title (English)')}<input name="titleEn" value="${esc(o?.titleEn||'')}"></label>
+    <label>${I('研究動機與要回答的問題','Motivation and questions')}<textarea name="why" rows="3">${esc(o?.why||'')}</textarea></label>
+    <div data-tchs>${ch.map(fs).join('')}</div>
+    <p><button class="btn ghost sm" type="button" data-tadd>${I('＋ 新增章節','＋ Add chapter')}</button></p>
+    <button class="btn" type="submit">${o?I('送出修改','Submit changes'):I('送出大綱','Submit outline')}</button></form></details>`}
+  if(o)b+=`<div style="margin-top:10px">${cmts(s,'T')}</div>`;
+  if(T()&&tOk&&RSTATE==='ok')b+=`<p style="margin:8px 0 0"><button class="btn ghost sm" type="button" data-tmk="${s.id}">${I('依大綱建立章節進度','Create chapter tracker from outline')}</button></p>`;
+  return b;
+}
+function toutPending(){
+  const mine=T()?D.students:myMentees();if(!mine.length)return'';
+  const list=mine.map(s=>({s,...toutState(s)})).filter(x=>x.r&&(T()?x.st!=='ok':x.st==='mentor'));
+  if(!list.length)return'';
+  return`<div class="tbox"><div class="lab">${T()?I('待確認的學位論文大綱','Thesis outlines awaiting review'):I('待你確認的學位論文大綱','Outlines waiting for your review')}（${list.length}）</div><ul>${list.map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a>：${esc(x.r.data.title||'')} <span class="chip draft">${I(TST[x.st][0],TST[x.st][1])}</span><span class="small mute num">・${fmtAt(x.r.time)}</span></li>`).join('')}</ul></div>`;
+}
 function chainChips(s,pid,hasSelf){
   const fs=REC.filter(r=>r.type==='mfb'&&r.key.split('|')[0]===s.id&&r.key.split('|')[1]===pid),hasM=mentorsOf(s.id).length>0;
   const mOk=fs.some(r=>!isStaffId(r.key.split('|')[2])&&r.data.ok),tOk=fs.some(r=>isStaffId(r.key.split('|')[2])&&r.data.ok);
@@ -883,6 +931,7 @@ function pStudent(s){
    <div class="card"><h3 style="font-size:16px">${Li('研討會','Conferences')}</h3>${cf.length+at.length+aw.length?`<ul class="small">${cf.map(c=>`<li>${I('分配','Assigned')}${CO()}${esc(c.name)}（${esc(c.date)}）</li>`).join('')}${at.map(a=>`<li>${I('發表','Presented')}${CO()}${esc(a.conf)}（${esc(a.date)}）${a.topic?'：'+esc(a.topic):''}</li>`).join('')}${aw.map(a=>`<li>🏆 ${esc(a.conf)}：${esc(a.award)}</li>`).join('')}</ul>`:`<p class="small mute">${I('尚無紀錄','No records')}</p>`}</div>
    <div class="card"><h3 style="font-size:16px">${Li('期刊投稿','Papers')}</h3>${pp.length?`<ul class="small">${pp.map(x=>`<li>${esc(x.title)}：${esc(x.stage)}</li>`).join('')}</ul>`:`<p class="small mute">${I('尚無','None')}</p>`}</div>
    <div class="card"><h3 style="font-size:16px">${Li('學位論文','Thesis')} ${eb('thesis',s.id,'編輯',th?{proposal:th.proposal||'',defense:th.defense||'',chapters:th.chapters}:{chapters:[{name:'緒論',status:'未開始'},{name:'文獻回顧',status:'未開始'},{name:'實驗方法',status:'未開始'},{name:'結果與討論',status:'未開始'},{name:'結論',status:'未開始'}]})}</h3>${th?`<ul class="small">${th.chapters.map(c=>`<li>${esc(c.name)}：${esc(c.status)}</li>`).join('')}</ul>`:`<p class="small mute">${I('尚無資料','No data')}</p>`}</div></div>
+   <h4 style="margin:16px 0 8px">${Li('學位論文大綱','Thesis outline')}</h4><div class="card">${toutBox(s)}</div>
    ${co?`<h4 style="margin:16px 0 8px">${Li('離校檢核','Checkout checklist')} <span class="small mute">${co.meta}</span></h4>${co.body}`:''}`,
    {meta:`${du?du.meta+'・':''}${cf.length+at.length} ${I('研討會','conf.')}・${pp.length} ${I('篇投稿','papers')}${aw.length?`・🏆 ${aw.length}`:''}`});}
   return h;
@@ -1033,6 +1082,11 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
 document.addEventListener('click',async e=>{if(e.target.closest('summary button'))e.preventDefault();
+  {const pa=e.target.closest('[data-pplall]');if(pa){e.preventDefault();const bx=[...pa.closest('.rows').querySelectorAll(`[data-pplg="${pa.dataset.pplall}"] input`)],all=bx.every(x=>x.checked);bx.forEach(x=>x.checked=!all);return}}
+  if(e.target.closest('[data-tadd]')){const w=e.target.closest('form').querySelector('[data-tchs]'),f=w.lastElementChild.cloneNode(true);f.querySelectorAll('input,textarea').forEach(x=>x.value='');w.appendChild(f);f.querySelector('input').focus();return}
+  {const mk=e.target.closest('[data-tmk]');if(mk){const s=stu(mk.dataset.tmk),o=toutState(s).r?.data,th=D.thesis.find(t=>t.student===s.id);if(!o)return;
+    if(th&&!confirm(I('會用大綱的章節取代目前的章節進度，確定嗎？','Replace current chapter tracker with the outline chapters?')))return;
+    mk.disabled=true;if(await save('thesis',s.id,{proposal:th?.proposal||'',defense:th?.defense||'',chapters:o.chapters.map(c=>({name:c.name,status:'未開始',due:''}))})){applyOv();route(true);toast(I('已建立章節進度','Chapter tracker created'))}else mk.disabled=false;return}}
   if(e.target.closest('[data-seen]')){e.target.disabled=true;if(await save('seen',ME.by||'teacher',{t:new Date().toISOString()}))route(true);return}
   {const ac=e.target.closest('[data-acct]');if(ac){const s=stu(ac.dataset.acct),st=ac.dataset.st;if(st!=='active'&&!confirm(`確定將 ${s?.name} 設為${ACCT[st][0]}？他的登入碼會立即失效，資料保留。`))return;ac.disabled=true;if(await save('acct',ac.dataset.acct,{status:st,date:iso(today())})){applyOv();route(true);toast(st==='active'?'已恢復登入':'已停用登入')}else ac.disabled=false;return}}
   {const rt=e.target.closest('[data-rtab]');if(rt){const b=rt.closest('.rtabs');b.dataset.on=rt.dataset.rtab;RTAB[b.dataset.sid]=rt.dataset.rtab;return}}
@@ -1048,6 +1102,9 @@ document.addEventListener('submit',async e=>{
     d.kpis=[];for(let i=0;fd.has('klabel_'+i);i++){const k={type:String(fd.get('ktype_'+i)||'perf'),label:String(fd.get('klabel_'+i)).trim(),start:String(fd.get('kstart_'+i)).trim(),now:String(fd.get('know_'+i)).trim(),target:String(fd.get('ktarget_'+i)).trim()};if(k.label)d.kpis.push(k)}
     d.snap={...qProg(s),version:s.blueprint?.version||''};const b=qf.querySelector('button[type=submit]');b.disabled=true;if(await save('qrep',qf.dataset.qform,d))route(true);else b.disabled=false;return}
   const sf=e.target.closest('[data-selfform]');if(sf){e.preventDefault();const fd=new FormData(sf),d={};WQ.forEach(q=>d[q[0]]=String(fd.get(q[0])||'').trim());d.tasks=fd.getAll('tasks').map(String);const b=sf.querySelector('button');b.disabled=true;if(await save('self',String(fd.get('week')),d))route(true);else b.disabled=false;return}
+  const tf=e.target.closest('[data-tform]');if(tf){e.preventDefault();const fd=new FormData(tf),cn=fd.getAll('cn'),ca=fd.getAll('ca'),cp=fd.getAll('cp');
+    const d={title:String(fd.get('title')||'').trim(),titleEn:String(fd.get('titleEn')||'').trim(),why:String(fd.get('why')||'').trim(),chapters:cn.map((n,i)=>({name:String(n).trim(),aims:String(ca[i]||'').trim(),points:String(cp[i]||'').trim()})).filter(c=>c.name||c.points)};
+    if(!d.title)return;const b=tf.querySelector('button[type=submit]');b.disabled=true;if(await save('tout',ME.sid,d)){toast(I('已送出，等待確認','Submitted for review'));route(true)}else b.disabled=false;return}
   const ff=e.target.closest('[data-fbform]');if(ff){e.preventDefault();const ffd=new FormData(ff),text=String(ffd.get('text')||'').trim(),light=String(ffd.get('light')||''),okc=ffd.get('ok')==='on';if(!text&&!light&&!okc)return;const b=ff.querySelector('button');b.disabled=true;
     const k=ff.dataset.fbform;if(await save('mfb',k,{text,ok:okc,...(light?{light}:{})})){const r=REC.find(x=>x.type==='mfb'&&x.key===k);if(r)r.sid=T()?'teacher':ME.sid;if(r&&T())r.data._by=ME.by;route(true)}else b.disabled=false;return}
   const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
