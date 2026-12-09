@@ -257,7 +257,7 @@ async function api(q){
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...q,code:CODE})});
   const j=await r.json();if(!j.ok)throw new Error(j.error||'fail');return j;
 }
-async function loadRec(){
+async function loadRec(){if(PV)return;
   RSTATE='loading';
   try{const j=await api({action:'list'});REC=j.rows;RSTATE='ok';applyOv()}catch(e){RSTATE='err'}
   route(true);
@@ -1068,9 +1068,14 @@ function summaryCard(s,canSee){
 let PV=null;
 const PVPUB=['conf','attend','award','event','sinfo','sadv','paper','thesis','plan','ms','met','rep','gate','reading','mentor','coitems','own','neg','pick'];
 function startPV(sid){if(!T()||PV)return;const s=stu(sid);if(!s)return;PV={ME,REC,RSTATE,from:location.hash};
-  REC=REC.filter(r=>r.sid===sid||['own','neg','pick'].includes(r.type)||r.sid==='teacher'&&(PVPUB.includes(r.type)||r.type==='air'&&r.key.startsWith(sid+'|')||['ai','aith'].includes(r.type)&&r.data?.pub&&r.key.startsWith(sid+'|')||r.type==='dec'&&r.key.startsWith(sid+'|'))||r.type==='mfb'&&r.key.startsWith(sid+'|'));
+  const all0=D.all||D.students,gs=visGrp(sid),OK=new Set([sid,...all0.filter(x=>mentorsOf(x.id).includes(sid)).map(x=>x.id),...visSee(sid),...all0.filter(x=>gs.includes(x.group)).map(x=>x.id)]),k0=r=>String(r.key).split('|')[0];
+  REC=REC.filter(r=>OK.has(r.sid)||['own','neg','pick'].includes(r.type)||r.sid==='teacher'&&(PVPUB.includes(r.type)||r.type==='air'&&r.key.startsWith(sid+'|')||['ai','aith'].includes(r.type)&&r.data?.pub&&r.key.startsWith(sid+'|')||r.type==='dec'&&OK.has(k0(r)))||r.type==='mfb'&&OK.has(k0(r)));
   ME={role:'student',sid,name:s.name,lang:s.lang||''};RSTATE='ro';applyOv();
-  D.students.forEach(x=>{if(x._st?.bp!=='pub')x.blueprint=null;x.projects=(x.projects||[]).filter(p=>p.state==='pub');delete x._t});
+  const f=a=>(a||[]).filter(x=>OK.has(x.id));D.students=f(D.students);if(D.all)D.all=f(D.all);D.archived=f(D.archived);
+  D.papers=(D.papers||[]).filter(x=>!stu(x.first)&&!(BASE.students||[]).some(y=>y.id===x.first)||OK.has(x.first));D.thesis=(D.thesis||[]).filter(x=>OK.has(x.student));D.readings=[];
+  D.integration=(D.integration||[]).filter(x=>(x.members||[]).every(m=>OK.has(m))&&!['proposed','rejected'].includes(x.status));
+  D.gates=(D.gates||[]).map(g=>({month:g.month,state:g.state,rows:(g.rows||[]).filter(r=>OK.has(r.student)&&r.decision).map(r=>({student:r.student,decision:r.decision,conditions:r.conditions}))}));
+  D.students.forEach(x=>{x.quarters={};x.months={};x.reports=(x.reports||[]).map(r=>({date:r.date}));if(x._st?.bp!=='pub')x.blueprint=null;x.projects=(x.projects||[]).filter(p=>p.state==='pub');delete x._t});
   const bar=document.createElement('div');bar.id='pvbar';bar.style.cssText='position:sticky;top:0;z-index:50;background:#fff3cd;border-bottom:2px solid #e0b000;padding:8px 12px;font-size:14px';
   bar.innerHTML=`👁 ${I('預覽中：你正以','Previewing as')} <b>${esc(s.name)}</b> ${I('的視角看網站（唯讀，不能修改）。','(read-only).')} <button class="btn sm" type="button" data-pvend>${I('結束預覽','End preview')}</button>`;
   document.body.prepend(bar);location.hash='#s-'+sid;route(true);window.scrollTo(0,0)}
