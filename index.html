@@ -352,6 +352,7 @@ function applyOv(){
     if(d.status)s._t.status=d.status;['note','assess'].forEach(k=>{if(d[k]!==undefined)s._t[k]=d[k]});
     if(d.discuss!==undefined)s._t.discuss=String(d.discuss).split('\n').map(x=>x.trim()).filter(Boolean);
     if(d.risks!==undefined)s._t.risks=(d.risks||[]).filter(x=>x.text)});
+  {const ci=REC.filter(r=>r.type==='coitems').sort((a,b)=>String(a.time).localeCompare(String(b.time))).pop();if(ci?.data?.items?.length)D.checkoutItems=ci.data.items}
   D.all=D.students;D.archived=D.students.filter(s=>!isActive(s));D.students=D.students.filter(isActive);
 }
 const CONF=()=>live('conf',D.conferences),ATT=()=>live('attend',D.attend),AWD=()=>live('award',D.awards),EVT=()=>live('event',D.events);
@@ -1087,7 +1088,7 @@ function pStudent(s){
   {const cf=CONF().filter(c=>(c.students||[]).some(n=>isMe(s,n))),at=ATT().filter(a=>isMe(s,a.person)),aw=AWD().filter(a=>isMe(s,a.winner));
    const pp=D.papers.filter(x=>x.first===s.id||(x.authors||[]).includes(s.id)),th=D.thesis.find(t=>t.student===s.id);
    const du=canSee?inner(()=>dueSection(s)):null,c=checkout(s.id);
-   const showCo=canSee&&(c.self||c.ok||(/碩二|M2/.test(s.degree||'')&&iso(today())>='2027-02-01'));
+   const showCo=canSee&&(T()||mentee(s)||c.self||c.ok||(/碩二|M2/.test(s.degree||'')&&iso(today())>='2027-02-01'));
    const co=showCo?inner(()=>coSection(s)):null;
    h+=sec(K('out'),Li('成果與期限','Outputs & deadlines'),`${du?`<h4 style="margin:0 0 8px">${Li('工作期限','Due dates')}</h4>${du.body}`:''}
    <h4 style="margin:16px 0 8px">${Li('研討會、投稿與學位論文','Conferences, papers & thesis')}</h4><div class="cards">
@@ -1099,6 +1100,7 @@ function pStudent(s){
    {meta:`${du?du.meta+'・':''}${cf.length+at.length} ${I('研討會','conf.')}・${pp.length} ${I('篇投稿','papers')}${aw.length?`・🏆 ${aw.length}`:''}`});}
   return h;
 }
+const coRow=it=>`<div class="corow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><input type="hidden" name="ck" value="${esc(it.key||'')}"><input name="czh" value="${esc(it.zh||'')}" placeholder="${I('項目（中文）','Item (Chinese)')}" style="flex:2;min-width:160px"><input name="cen" value="${esc(it.en||'')}" placeholder="English" style="flex:2;min-width:140px"><label class="chk small" style="font-weight:400"><input type="checkbox" name="cf" ${it.field?'checked':''}> ${I('需填交接人','Needs name')}</label><button class="btn ghost sm" type="button" data-codel>✕</button></div>`;
 function coSection(s){
   const c=checkout(s.id),own=self(s);
   const CL={ok:['已確認','Confirmed'],na:['不適用','N/A'],'':['未確認','Not confirmed']};
@@ -1109,7 +1111,10 @@ function coSection(s){
     h+=`<li><div><label class="chk" style="font-weight:400;min-height:36px"><input type="checkbox" data-co="${it.key}" data-sid="${s.id}" ${r.done?'checked':''} ${(!own&&!T())||RSTATE!=='ok'?'disabled':''}> ${tx({zh:it.zh,en:it.en})}</label>
       ${it.field?`<input type="text" class="f" style="width:100%;min-height:40px;margin:2px 0 4px" data-cof="${it.key}" data-sid="${s.id}" placeholder="${I('交接人／負責人','Successor / person responsible')}" value="${esc(r.note||'')}" ${(!own&&!T())||RSTATE!=='ok'?'disabled':''}>`:''}</div>
       <div class="st">${T()||mentee(s)?`<select data-conf="${it.key}" data-sid="${s.id}" aria-label="老師確認" ${RSTATE!=='ok'?'disabled':''}>${['','ok','na'].map(k=>`<option value="${k}" ${st===k?'selected':''}>${CL[k][0]}</option>`).join('')}</select>`:`<span class="chip ${st?'ok':''}">${I(...CL[st])}</span>`}</div></li>`});
-  return sec(s.id+':co',Li('離校檢核','Checkout checklist'),h+'</ul>',{meta:`<i class="dot ${c.green?'g':'r'}"></i> ${c.green?I('綠燈','Green'):I('紅燈','Red')}　${c.ok}/${c.items.length}`});
+  h+='</ul>';
+  if(T()&&RSTATE==='ok')h+=`<details class="cl" style="margin-top:8px"><summary class="small">${I('編輯檢核項目（全實驗室共用）','Edit checklist items (lab-wide)')}</summary><form class="qf" data-coedit style="margin-top:6px"><p class="small mute">${I('修改後所有成員的離校檢核都會一起更新；已勾選與確認的紀錄會保留。勾「需填交接人」會多一個填寫欄。','Changes apply to every member; existing ticks and confirmations are kept.')}</p>
+    <div data-corows>${(D.checkoutItems||[]).map(it=>coRow(it)).join('')}</div><p><button class="btn ghost sm" type="button" data-coadd>${I('＋ 新增項目','＋ Add item')}</button></p><button class="btn" type="submit">${I('儲存檢核項目','Save items')}</button></form></details>`;
+  return sec(s.id+':co',Li('離校檢核','Checkout checklist'),h,{meta:`<i class="dot ${c.green?'g':'r'}"></i> ${c.green?I('綠燈','Green'):I('紅燈','Red')}　${c.ok}/${c.items.length}`});
 }
 
 /* ---------- 文獻頁 ---------- */
@@ -1246,6 +1251,8 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
 document.addEventListener('click',async e=>{if(e.target.closest('summary button'))e.preventDefault();
+  if(e.target.closest('[data-coadd]')){e.target.closest('form').querySelector('[data-corows]').insertAdjacentHTML('beforeend',coRow({}));return}
+  if(e.target.closest('[data-codel]')){e.target.closest('.corow').remove();return}
   {const x=e.target.closest('[data-kddel]');if(x){const r=REC.find(y=>y.type==='kd'&&y.sid===ME.sid&&y.key===x.dataset.kddel);if(r&&confirm(I('刪除這筆數據？','Delete this data point?'))){x.disabled=true;if(await save('kd',r.key,{...r.data,deleted:true}))route(true)}return}}
   {const x=e.target.closest('[data-negdel]');if(x){const r=REC.find(y=>y.type==='neg'&&y.sid===ME.sid&&y.key===x.dataset.negdel);if(r&&confirm(I('刪除這筆紀錄？','Delete?'))){x.disabled=true;if(await save('neg',r.key,{...r.data,deleted:true}))route(true)}return}}
   {const x=e.target.closest('[data-waitdone]');if(x){const r=REC.find(y=>y.type==='wait'&&y.sid===ME.sid&&y.key===x.dataset.waitdone);if(r){x.disabled=true;if(await save('wait',r.key,{...r.data,done:true,doneAt:iso(today())}))route(true)}return}}
@@ -1278,6 +1285,8 @@ document.addEventListener('submit',async e=>{
   {const wf=e.target.closest('[data-waitform]');if(wf){e.preventDefault();const fd=new FormData(wf),d={what:String(fd.get('what')).trim(),who:String(fd.get('who')||'').trim(),since:String(fd.get('since')||iso(today())),done:false};const b=wf.querySelector('button');b.disabled=true;if(await save('wait','w-'+uid(),d))route(true);else b.disabled=false;return}}
   {const nf=e.target.closest('[data-negform]');if(nf){e.preventDefault();const fd=new FormData(nf),d={};['what','cond','result','why'].forEach(k=>d[k]=String(fd.get(k)||'').trim());const b=nf.querySelector('button');b.disabled=true;if(await save('neg','n-'+uid(),d)){toast(I('已分享給全實驗室','Shared with the lab'));route(true)}else b.disabled=false;return}}
   {const df=e.target.closest('[data-decform]');if(df){e.preventDefault();const act=e.submitter?.value||'done',note=String(new FormData(df).get('note')||'').trim();df.querySelectorAll('button').forEach(x=>x.disabled=true);if(await save('dec',df.dataset.decform,{act,note,label:df.dataset.label,_by:ME.by||'teacher',_at:new Date().toISOString()})){toast(I('已記錄決定','Decision recorded'));route(true)}else df.querySelectorAll('button').forEach(x=>x.disabled=false);return}}
+  {const cf=e.target.closest('[data-coedit]');if(cf){e.preventDefault();const items=[...cf.querySelectorAll('.corow')].map(r=>({key:r.querySelector('[name=ck]').value||'c'+uid(),zh:r.querySelector('[name=czh]').value.trim(),en:r.querySelector('[name=cen]').value.trim(),field:r.querySelector('[name=cf]').checked})).filter(x=>x.zh||x.en);
+    if(!items.length)return;const b=cf.querySelector('button[type=submit]');b.disabled=true;if(await save('coitems','all',{items})){applyOv();route(true);toast(I('已更新檢核項目','Checklist updated'))}else b.disabled=false;return}}
   const tf=e.target.closest('[data-tform]');if(tf){e.preventDefault();const fd=new FormData(tf),cn=fd.getAll('cn'),ca=fd.getAll('ca'),cp=fd.getAll('cp');
     const d={title:String(fd.get('title')||'').trim(),titleEn:String(fd.get('titleEn')||'').trim(),why:String(fd.get('why')||'').trim(),chapters:cn.map((n,i)=>({name:String(n).trim(),aims:String(ca[i]||'').trim(),points:String(cp[i]||'').trim()})).filter(c=>c.name||c.points)};
     if(!d.title)return;const b=tf.querySelector('button[type=submit]');b.disabled=true;if(await save('tout',ME.sid,d)){toast(I('已送出，等待確認','Submitted for review'));route(true)}else b.disabled=false;return}
