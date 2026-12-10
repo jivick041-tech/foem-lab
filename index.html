@@ -954,6 +954,8 @@ const negItem=(r,me)=>{const s=stu(r.sid),d=r.data,c=negC(r),ed=(me||T())&&RSTAT
 function pFails(){const rs=REC.filter(r=>r.type==='neg'&&!r.data?.deleted).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
   let h=`<h1>${L('踩坑地圖','Pitfall map')}</h1><p class="small mute">${I('你踩過的坑，標在地圖上，大家就能繞道走。把試過但失敗的條件與可能原因記下來，學弟妹就不用再踩一次。全實驗室都看得到。','Record failed conditions and likely causes so others do not repeat them. Visible to the whole lab.')}</p>`;
   if(ME.role==='student'?(RSTATE==='ok'||PV):RSTATE==='ok')h+=negForm();
+  {const sd=T()&&!PV&&RSTATE==='ok'?(D.negSeed||[]).filter(o=>stu(o.sid)&&!REC.some(r=>r.type==='neg'&&r.key===o.key&&r.sid===o.sid)):[];
+   if(sd.length)h+=`<div class="tbox"><div class="lab">${I('示範紀錄','Example entries')}</div><p class="small" style="margin:0 0 6px">${I(`已從大家上傳的週報整理出 ${sd.length} 筆踩坑紀錄（已分類，標記「老師整理」，記在各成員名下）。匯入後全實驗室都看得到，之後可以逐筆修改分類或刪除。`,`${sd.length} pitfalls drafted from uploaded weekly reports. Import to share them with the lab.`)}</p><button class="btn" type="button" data-negseed>${I(`匯入 ${sd.length} 筆示範紀錄`,`Import ${sd.length} entries`)}</button></div>`}
   if(!rs.length)return h+empty('還沒有紀錄。','Nothing yet.');
   const cats=[...NEGC.map(c=>c[0]),''],cnt=c=>rs.filter(r=>negC(r)===c).length;
   h+=`<div class="negf"><input type="search" data-negq placeholder="${I('搜尋：材料、溶劑、儀器、現象、人名…','Search: material, solvent, instrument, symptom, name…')}"><select data-negg><option value="">${I('全部組別','All groups')}</option>${GKEYS.map(g=>`<option value="${g}">${GRP[g][0]}</option>`).join('')}</select></div>
@@ -966,6 +968,9 @@ function negFilter(){const m=$('#main'),q=(m.querySelector('[data-negq]')?.value
 document.addEventListener('input',e=>{if(e.target.closest?.('[data-negq]'))negFilter()});
 document.addEventListener('change',async e=>{if(e.target.closest?.('[data-negg]')){negFilter();return}
   const x=e.target.closest?.('[data-negcat]');if(!x)return;const r=REC.find(y=>y.type==='neg'&&y.sid===x.dataset.sid&&y.key===x.dataset.negcat);if(!r)return;x.disabled=true;if(await save('neg',r.key,{...r.data,cat:x.value},T()?r.sid:undefined))toast(I('已更新分類','Category updated'));route(true)});
+document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-negseed]');if(!b)return;b.disabled=true;let n=0;
+  for(const o of (D.negSeed||[]).filter(o=>stu(o.sid)&&!REC.some(r=>r.type==='neg'&&r.key===o.key&&r.sid===o.sid))){if(await save('neg',o.key,o.data,o.sid))n++}
+  toast(I(`已匯入 ${n} 筆`,`Imported ${n}`));route(true)});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-negc]');if(!b)return;b.parentElement.querySelectorAll('[data-negc]').forEach(x=>x.classList.toggle('on',x===b));negFilter()});
 /* ⑥ 老師的決定（成員看得到） */
 function decMine(s){const rs=REC.filter(r=>r.type==='dec'&&r.key.split('|')[0]===s.id&&ago(String(r.time).slice(0,10))<=30).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
