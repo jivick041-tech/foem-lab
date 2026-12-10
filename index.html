@@ -170,6 +170,7 @@ a.card:hover{border-color:var(--co)}
 .tasks .ic{width:16px;height:16px;border-radius:50%;border:2px solid var(--n)}
 .tasks .done .ic{background:var(--g);border-color:var(--g)}.tasks .doing .ic{border-color:var(--co);background:linear-gradient(90deg,var(--co) 50%,transparent 50%)}.tasks .gate .ic{border-radius:3px;border-color:var(--y);transform:rotate(45deg) scale(.8)}
 .tasks li>.small{text-align:right;white-space:nowrap}
+.rst td.c,.rst th.c{text-align:center;white-space:nowrap}.rst td.g{color:var(--g)}.rst td.r{color:var(--r);font-weight:600}.rst td.y{color:var(--y)}.expf{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 10px;align-items:end}
 .negf{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}.negf input{flex:1;min-width:200px}.negc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.negc .chip{cursor:pointer;border:1px solid var(--line);background:transparent;font:inherit;font-size:13px}.negc .chip.on{background:var(--co);color:#fff;border-color:var(--co)}.pit select.negcat,select.negcat{font-size:12.5px;padding:1px 4px;width:auto!important;display:inline-block;max-width:60%}
 .pits{list-style:none;margin:0;padding:0}.pit{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:light-dark(#fff,#15171c)}.pit.filled{opacity:.85}.pit.flash{outline:3px solid var(--y)}.pith{font-size:15px}.pitx>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}.pitx>summary::-webkit-details-marker{display:none}.pitx>summary .pith::before{content:'▸ ';color:var(--mute)}.pitx[open]>summary .pith::before{content:'▾ '}.pitx[open]>summary .pits1{display:none}.pit{padding:7px 12px!important;margin-bottom:6px!important}.pits1{padding-left:14px}.pitx[open]{padding-bottom:4px}.pitcat .pits{margin-top:8px}.pit>.small{margin-top:3px}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tag{border:0;background:light-dark(#eef3ff,#1d2533);color:var(--co);border-radius:999px;padding:1px 9px;font:inherit;font-size:12.5px;cursor:pointer}
@@ -546,7 +547,7 @@ const OWNER=()=>T()&&ME.by==='teacher';
 const MLIST=()=>REC.find(r=>r.type==='mentor'&&r.key==='_list')?.data?.ids||[];
 const mentee=s=>ME.role==='student'&&mentorsOf(s.id).includes(ME.sid);
 const myMentees=()=>ME.role==='student'?D.students.filter(s=>mentorsOf(s.id).includes(ME.sid)):[];
-const whoName=id=>{if(id==='ai')return I('AI 研究助理','AI research assistant');if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id];if(!x){const n=(D.names||{})[id];return id==='teacher'?I('黃老師','Prof. Huang'):n?esc(EN&&n.en?n.en:n.name):esc(id)}return esc(EN?x.en:x.name)};
+const whoName=id=>{if(id==='ai')return I('AI 研究助理','AI research assistant');if(stu(id))return nmPlain(id);const x=(D.meta.staff||{})[id]||(D.meta.admins||{})[id];if(!x){const n=(D.names||{})[id];return id==='teacher'?I('黃老師','Prof. Huang'):n?esc(EN&&n.en?n.en:n.name):esc(id)}return esc(EN?x.en:x.name)};
 const lastRep=s=>s.reports.length?s.reports[s.reports.length-1].date:null;
 const empty=(a,b)=>`<div class="empty">${L(a,b)}</div>`;
 const nm=s=>{if(!s)return'';if(EN)return esc(s.en||s.name);const sub=s.alias||(s.en&&s.en!==s.name?s.en:'');return sub?`${esc(s.name)}<span class="ei">${esc(sub)}</span>`:esc(s.name)};
@@ -556,16 +557,76 @@ const nmPlain=id=>{const s=stu(id)||D.names?.[id];return s?esc(EN&&s.en?s.en:s.n
 const PAGES=[['overview','總覽','Overview'],['decide','決策清單','Decisions'],['students','成員','Members'],['fails','踩坑地圖','Pitfall map'],['literature','文獻','Literature'],['integration','整合建議','Synergies'],['gates','關卡會議','Gate reviews'],['conferences','研討會','Conferences'],['papers','期刊投稿','Papers'],['thesis','學位論文','Thesis'],['calendar','行事曆','Calendar'],['roster','名冊','Roster']];
 function route(keep){
   if(!D)return;
-  const h=location.hash.slice(1)||(ME.role==='student'?'s-'+ME.sid:'overview');
+  const h=location.hash.slice(1)||(ME.role==='student'?'s-'+ME.sid:ME.role==='admin'?'admin':'overview');
   const m=h.match(/^s-([a-z0-9-]+)$/);
-  const key=m?'students':(PAGES.some(p=>p[0]===h)?h:h==='calendar-past'?'calendar':'overview');
-  const nav=PAGES.filter(p=>p[0]!=='decide'||T());if(ME.role==='student')nav.splice(1,0,['s-'+ME.sid,'我的頁面','My page']);
+  let key=m?'students':(PAGES.some(p=>p[0]===h)||h==='admin'?h:h==='calendar-past'?'calendar':'overview');if(AD()&&!['admin','calendar','conferences','roster','fails'].includes(key))key='admin';
+  let nav=PAGES.filter(p=>p[0]!=='decide'||T());if(ME.role==='student')nav.splice(1,0,['s-'+ME.sid,'我的頁面','My page']);if(OWNER())nav.splice(2,0,['admin','行政','Admin']);if(AD())nav=[['admin','行政','Admin'],...PAGES.filter(p=>['calendar','conferences','roster','fails'].includes(p[0]))];
   const ne=T()?newEdits().length:0,na=T()?aidNew().length:0,nd=T()?decItems().length:0;
   $('#nav').innerHTML=nav.map(p=>`<a href="#${p[0]}" class="${p[0]===h||(p[0]===key&&!(m&&ME.role==='student'&&m[1]===ME.sid))?'on':''}">${L(p[1],p[2])}${p[0]==='decide'&&nd?` <span class="chip draft">${nd}</span>`:''}${p[0]==='overview'&&na?` <span class="chip draft" title="AI 研究助理未讀公告">${na}</span>`:''}${p[0]==='students'&&ne?` <span class="chip draft" title="小主管的新修改">${ne}</span>`:''}</a>`).join('');
   const y=window.scrollY;
-  $('#main').innerHTML=m&&stu(m[1])?pStudent(stu(m[1])):({overview:pOverview,students:pStudents,literature:pLit,integration:pIntegration,gates:pGates,conferences:pConf,papers:pPapers,thesis:pThesis,calendar:pCal,roster:pRoster,decide:pDecide,fails:pFails}[key]||pOverview)();
+  $('#main').innerHTML=m&&stu(m[1])&&!AD()?pStudent(stu(m[1])):({admin:pAdmin,overview:pOverview,students:pStudents,literature:pLit,integration:pIntegration,gates:pGates,conferences:pConf,papers:pPapers,thesis:pThesis,calendar:pCal,roster:pRoster,decide:pDecide,fails:pFails}[key]||pOverview)();
   after();window.scrollTo(0,keep===true?y:0);
 }
+
+/* ---------- 行政：報告繳交狀況、報帳、核銷截止（行政助理與主持人） ---------- */
+const AD=()=>ME.role==='admin';
+const EXPST=[['prep','準備中','Preparing'],['sent','已送件','Submitted'],['back','退件待補','Returned'],['done','已核銷','Reimbursed']];
+const EXPF=[['who','申請人','Claimant'],['item','項目','Item'],['amount','金額（元）','Amount (NTD)'],['fund','經費來源／計畫','Funding / project'],['date','單據日期','Receipt date'],['status','狀態','Status'],['note','備註（缺什麼、退件原因）','Note']];
+const exps=()=>REC.filter(r=>r.type==='exp'&&!r.data?.deleted).sort((a,b)=>String(b.data.date||b.time).localeCompare(String(a.data.date||a.time)));
+const expWho=id=>id==='teacher'?I('黃老師','Prof. Huang'):whoName(id);
+const qOfDate=d=>d.getFullYear()+'Q'+(Math.floor(d.getMonth()/3)+1);
+function repStatus(){const t=today(),wks=[0,1,2,3].map(i=>iso(mon(new Date(t.getFullYear(),t.getMonth(),t.getDate()-7*i)))),ym=iso(t).slice(0,7),pm=iso(new Date(t.getFullYear(),t.getMonth()-1,1)).slice(0,7),q=qOfDate(t);
+  const got=(sid,type,key)=>REC.find(r=>r.type===type&&r.sid===sid&&r.key===key);
+  const ppt=(s,w)=>(s.reports||[]).some(x=>x.date>=w&&x.date<=addD(w,6));const wk=(s,w)=>{const r=got(s.id,'self',w);if(!r&&ppt(s,w))return['✓','g',I('已上傳週報簡報','Slides uploaded')];if(!r)return(w===wks[0]&&iso(t)<repDue(s,w))?['…','',I('還沒到期限','Not due yet')]:['✗','r',I('未交','Missing')];const st=r.data.st||'ok';return st==='off'?['休','',I('請假／無週會','No meeting')]:st==='miss'?['△','y',I('未交（有說明）','Missing (explained)')]:['✓','g',I('已交','Submitted')]};
+  const mr=(s,k)=>got(s.id,'mrep',k)?['✓','g']:['✗','r'],qr=s=>got(s.id,'qrep',q)?['✓','g']:['✗','r'];
+  const ss=D.students.filter(isActive);const miss=[];
+  const rows=ss.map(s=>{const w=wks.map(x=>wk(s,x));if(w[1][0]==='✗')miss.push(s.name);return`<tr><td>${nm(s)}</td><td class="small mute">${GRP[s.group]?.[0]||''}</td>${w.map(x=>`<td class="c ${x[1]}" title="${x[2]}">${x[0]}</td>`).join('')}<td class="c ${mr(s,pm)[1]}">${mr(s,pm)[0]}</td><td class="c ${mr(s,ym)[1]}">${mr(s,ym)[0]}</td><td class="c ${qr(s)[1]}">${qr(s)[0]}</td></tr>`}).join('');
+  return`<div class="scroll"><table class="tbl rst"><thead><tr><th>${I('成員','Member')}</th><th>${I('組別','Group')}</th>${wks.map((w,i)=>`<th class="c">${i===0?I('本週','This wk'):md(w)}</th>`).join('')}<th class="c">${pm.slice(5)}${I('月報','月 report')}</th><th class="c">${ym.slice(5)}${I('月報','月 report')}</th><th class="c">${q.slice(4)}${I(' 季報',' report')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="small mute">${I('✓ 已交（會議紀錄或週報簡報）　△ 未交但有說明　✗ 未交　休 請假／該週無週會　… 還沒到期限。週報只顯示有沒有交，看不到內容。','✓ submitted, △ explained, ✗ missing, 休 no meeting, … not due. Content is not shown.')}</p>
+  ${miss.length?`<p><button class="btn ghost sm" type="button" data-copy="${esc(I('上週會議紀錄還沒交：','Last week’s record missing: ')+miss.join('、'))}">📋 ${I(`複製上週未交名單（${miss.length} 人），貼到群組提醒`,`Copy missing list (${miss.length})`)}</button></p>`:''}`}
+function expForm(r){const d=r?.data||{},k=r?.key||'x-'+uid();
+  return`<form class="qf expf" data-expform="${esc(k)}"><label>${I('申請人','Claimant')}<select name="who" required><option value="">—</option><option value="teacher" ${d.who==='teacher'?'selected':''}>${I('黃老師','Prof. Huang')}</option>${D.students.filter(isActive).map(s=>`<option value="${s.id}" ${d.who===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+  <label>${I('項目','Item')}<input name="item" required value="${esc(d.item||'')}" placeholder="${I('例：ICPS 2027 註冊費、XRD 代測費、藥品','e.g. conference fee')}"></label><label>${I('金額（元）','Amount (NTD)')}<input name="amount" inputmode="decimal" value="${esc(d.amount||'')}"></label>
+  <label>${I('經費來源／計畫','Funding / project')}<input name="fund" value="${esc(d.fund||'')}" placeholder="${I('例：國科會計畫、產學計畫','e.g. NSTC grant')}"></label><label>${I('單據日期','Receipt date')}<input type="date" name="date" value="${esc(d.date||'')}"></label>
+  <label>${I('狀態','Status')}<select name="status">${EXPST.map(s=>`<option value="${s[0]}" ${(d.status||'prep')===s[0]?'selected':''}>${I(s[1],s[2])}</option>`).join('')}</select></label><label>${I('備註（缺什麼、退件原因）','Note')}<input name="note" value="${esc(d.note||'')}"></label>
+  <button class="btn" type="submit">${r?I('儲存','Save'):I('新增','Add')}</button>${r?` <button class="btn ghost" type="button" data-expdel="${esc(k)}">${I('刪除','Delete')}</button>`:''}</form>`}
+function expTable(xs,edit){if(!xs.length)return`<p class="small mute">${I('沒有項目。','None.')}</p>`;
+  return`<div class="scroll"><table class="tbl stack"><thead><tr><th>${I('單據日期','Date')}</th><th>${I('申請人','Claimant')}</th><th>${I('項目','Item')}</th><th>${I('金額','Amount')}</th><th>${I('經費來源','Funding')}</th><th>${I('狀態','Status')}</th><th>${I('備註','Note')}</th>${edit?'<th></th>':''}</tr></thead><tbody>${xs.map(r=>{const d=r.data,st=EXPST.find(s=>s[0]===(d.status||'prep'));return`<tr><td data-l="${I('日期','Date')}">${d.date?md(d.date):''}</td><td data-l="${I('申請人','Claimant')}">${expWho(d.who)}</td><td data-l="${I('項目','Item')}">${esc(d.item||'')}</td><td data-l="${I('金額','Amount')}" class="num">${d.amount?Number(String(d.amount).replace(/,/g,'')).toLocaleString():''}</td><td data-l="${I('經費','Funding')}">${esc(d.fund||'')}</td><td data-l="${I('狀態','Status')}"><span class="chip ${d.status==='done'?'ok':d.status==='back'?'draft':''}">${I(st[1],st[2])}</span></td><td data-l="${I('備註','Note')}" class="small">${esc(d.note||'')}</td>${edit?`<td><details class="cl"><summary class="small">${I('編輯','Edit')}</summary>${expForm(r)}</details></td>`:''}</tr>`}).join('')}</tbody></table></div>`}
+let EXPQ='open';
+function pAdmin(){if(!(AD()||OWNER()))return pOverview();
+  const xs=exps(),open=xs.filter(r=>r.data.status!=='done'),sum=a=>a.reduce((s,r)=>s+(Number(String(r.data.amount||0).replace(/,/g,''))||0),0);
+  const t0=iso(today()),cd=CONF().flatMap(c=>{const sp=span(c.reimburseDue);return sp&&sp.e>=t0&&-ago(sp.e)<=60?[{c,d:sp.e}]:[]}).sort((a,b)=>a.d.localeCompare(b.d));
+  let h=`<h1>${L('行政','Admin')}</h1><p class="mute">${I('報告繳交狀況、報帳追蹤與核銷期限。這頁只有行政助理與主持人看得到；研究內容不會顯示。','Report submissions, reimbursements and deadlines. Visible only to admin staff and the PI.')}</p>`;
+  h+=sec('ad:rep',Li('報告繳交狀況','Report submissions'),repStatus(),{open:true});
+  const show=EXPQ==='open'?open:xs;
+  h+=sec('ad:exp',Li('報帳','Reimbursements'),`<p class="small">${I(`未完成 ${open.length} 筆，共 ${sum(open).toLocaleString()} 元`,`${open.length} open, NTD ${sum(open).toLocaleString()}`)}${EXPST.filter(s=>s[0]!=='done').map(s=>`・${I(s[1],s[2])} ${open.filter(r=>(r.data.status||'prep')===s[0]).length}`).join('')}　<a href="#" data-expq="${EXPQ==='open'?'all':'open'}">${EXPQ==='open'?I('顯示全部（含已核銷）','Show all'):I('只看未完成','Open only')}</a></p>
+    <details class="cl"><summary class="small">${I('＋ 新增報帳','＋ New item')}</summary>${expForm(null)}</details>${expTable(show,true)}`,{open:true});
+  h+=sec('ad:conf',Li('研討會核銷截止（60 天內）','Conference reimbursement deadlines (60 days)'),cd.length?`<ul class="rep">${cd.map(x=>`<li><span class="d">${md(x.d)}</span>${esc(x.c.name)}${-ago(x.d)<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}</li>`).join('')}</ul>`:`<p class="small mute">${I('60 天內沒有核銷截止。','None in 60 days.')}</p>`,{open:true});
+  return h}
+function myExp(s){const xs=exps().filter(r=>r.data.who===s.id);return xs.length?sec(s.id+':exp',Li('我的報帳','My reimbursements'),expTable(xs,false),{meta:`${xs.filter(r=>r.data.status!=='done').length} ${I('筆處理中','in progress')}`,open:xs.some(r=>r.data.status!=='done')}):''}
+document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-expform]');if(!f)return;e.preventDefault();const fd=new FormData(f),d={};EXPF.forEach(([k])=>d[k]=String(fd.get(k)||'').trim());const old=REC.find(r=>r.type==='exp'&&r.key===f.dataset.expform);
+  const b=f.querySelector('button[type=submit]');b.disabled=true;if(await save('exp',f.dataset.expform,{...(old?.data||{}),...d})){toast(I('已儲存','Saved'));route(true)}else b.disabled=false});
+document.addEventListener('click',async e=>{const q=e.target.closest?.('[data-expq]');if(q){e.preventDefault();EXPQ=q.dataset.expq;route(true);return}
+  const x=e.target.closest?.('[data-expdel]');if(x){const r=REC.find(y=>y.type==='exp'&&y.key===x.dataset.expdel);if(r&&confirm(I('刪除這筆報帳？','Delete?'))){await save('exp',r.key,{...r.data,deleted:true});route(true)}return}
+  const c=e.target.closest?.('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast(I('已複製','Copied'))}catch(err){prompt(I('請複製：','Copy:'),c.dataset.copy)}}});
+
+/* ---------- 主持人新增成員（含行政助理）：登入碼只顯示一次，後端只存雜湊 ---------- */
+const NEWKIND=[['member','成員（學生、研究助理、博士後…）','Member'],['admin','行政助理','Admin assistant']];
+const newMemberForm=()=>OWNER()&&RSTATE==='ok'?`<details class="card" style="margin:12px 0"><summary style="cursor:pointer;font-weight:500">＋ ${I('新增成員','Add member')}</summary><form class="qf" data-newm style="margin-top:8px">
+  <label>${I('類別','Type')}<select name="kind">${NEWKIND.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join('')}</select></label>
+  <label>${I('中文姓名（外籍可填英文）','Name')}<input name="name" required></label><label>${I('英文姓名','English name')}<input name="en"></label>
+  <label>${I('帳號代號（英數小寫，例：chen-yr）','ID (lowercase, e.g. chen-yr)')}<input name="id" required pattern="[a-z0-9-]{2,30}"></label>
+  <label>${I('身分（成員）','Position')}<input name="degree" placeholder="${I('碩一、博二、研究助理、博士後…','M1, PhD2, RA, postdoc…')}"></label>
+  <label>${I('研究群組（成員）','Group')}<select name="group"><option value="">—</option>${GKEYS.map(g=>`<option value="${g}">${GRP[g][0]}</option>`).join('')}</select></label>
+  <label class="chk" style="font-weight:400"><input type="checkbox" name="lang" value="en"> ${I('外籍成員：網站只顯示英文','Foreign member: English only')}</label>
+  <button class="btn" type="submit">${I('建立帳號並產生登入碼','Create account')}</button></form><p class="small mute">${I('登入碼只會顯示這一次，請當場複製給本人。成員要停用時，在他的頁面設為「已畢業／已離開」即可。','The login code is shown once only. To disable later, mark the member as graduated/left.')}</p></details>`:'';
+document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-newm]');if(!f)return;e.preventDefault();const fd=new FormData(f),id=String(fd.get('id')||'').trim().toLowerCase();
+  if(stu(id)||(D.meta.admins||{})[id]||(D.meta.staff||{})[id]||REC.some(r=>r.type==='newm'&&r.key===id)){toast(I('這個代號已經有人用了','ID already used'));return}
+  const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',rnd=n=>[...crypto.getRandomValues(new Uint32Array(n))].map(x=>a[x%a.length]).join(''),code=rnd(4)+'-'+rnd(4)+'-'+rnd(2);
+  const d={kind:String(fd.get('kind')),name:String(fd.get('name')).trim(),en:String(fd.get('en')||'').trim(),degree:String(fd.get('degree')||'').trim(),group:String(fd.get('group')||''),lang:fd.get('lang')?'en':'',code};
+  const b=f.querySelector('button');b.disabled=true;if(!await save('newm',id,d)){b.disabled=false;return}
+  const r=REC.find(x=>x.type==='newm'&&x.key===id);if(r)delete r.data.code;
+  f.outerHTML=`<div class="tbox"><div class="lab">${I('帳號已建立','Account created')}</div><p>${esc(d.name)}（${esc(id)}）${I('的登入碼','login code')}：<b class="num" style="font-size:18px;user-select:all">${code}</b> <button class="btn ghost sm" type="button" data-copy="${code}">📋 ${I('複製','Copy')}</button></p><p class="small">${I('這組登入碼只顯示這一次，請現在複製交給本人。登入網址：','Shown once only. Site: ')}${esc(location.origin+location.pathname)}<br>${I('重新整理網頁後，成員卡就會出現在名單中。','Reload the page to see the new member card.')}</p></div>`});
 
 /* ---------- 行事曆事件 ---------- */
 const CF=[['date','舉辦','Conference','s'],['early','早鳥截止','Early-bird deadline','e'],['regDue','報名截止','Registration due','e'],['submitDue','投稿截止','Submission due','e'],['notice','摘要接受通知','Acceptance notice','s'],['reimburseDue','核銷截止','Reimbursement due','e']];
@@ -662,7 +723,7 @@ const mentorEdits=()=>!T()?[]:REC.filter(r=>(r.type==='plan'||r.type==='draft')&
 const newEdits=()=>{const t=SEEN();return mentorEdits().filter(x=>x.at>t)};
 function editsBox(){const all=mentorEdits();if(!all.length)return'';const t=SEEN(),nw=all.filter(x=>x.at>t),show=(nw.length?nw:all).slice(0,12);
   return`<div class="tbox"${nw.length?' style="border-color:var(--y,#c90)"':''}><div class="lab">僅教師可見｜小主管修改的研究藍圖與目標${nw.length?`（<b>${nw.length}</b> 項新修改）`:'（沒有新的修改）'}</div><ul>${show.map(x=>`<li><a href="#s-${x.s.id}"><b>${nm(x.s)}</b></a> 的${esc(x.what)}：${whoName(x.by)} ${x.del?'刪除':x.by===x.s.id?'<b>修改自己的藍圖（草稿，待您審核發布）</b>':x.draft?'存成草稿':'修改並發布'}<span class="small mute num">・${fmtAt(x.at)}</span>${x.at>t?' <span class="chip draft">新</span>':''}</li>`).join('')}</ul>${nw.length&&RSTATE==='ok'?'<button class="btn sm" type="button" data-seen>標示為已讀</button>':''}</div>`}
-const pStudents=()=>`<h1>${L('成員','Members')}</h1>${T()?editsBox():''}${OWNER()&&D.archived?.length?`<details class="cl" style="margin:10px 0"><summary class="small">已畢業／離開的成員（${D.archived.length}，登入已停用，資料保留）</summary><div class="cards" style="margin-top:10px">${D.archived.map(card).join('')}</div></details>`:''}${[...GKEYS,''].map(g=>{const ss=D.students.filter(s=>hasData(s)&&(s.group||'')===g);return ss.length?`<h2>${g?Li(...GRP[g]):Li('未分組','Ungrouped')} <span class="small mute">${ss.length}</span></h2><div class="cards" style="margin-top:12px">${ss.map(card).join('')}</div>`:''}).join('')}<h2>${Li('尚未上傳週報','No weekly reports yet')}</h2>${miniList(D.students.filter(s=>!hasData(s)))}`;
+const pStudents=()=>`<h1>${L('成員','Members')}</h1>${newMemberForm()}${T()?editsBox():''}${OWNER()&&D.archived?.length?`<details class="cl" style="margin:10px 0"><summary class="small">已畢業／離開的成員（${D.archived.length}，登入已停用，資料保留）</summary><div class="cards" style="margin-top:10px">${D.archived.map(card).join('')}</div></details>`:''}${[...GKEYS,''].map(g=>{const ss=D.students.filter(s=>hasData(s)&&(s.group||'')===g);return ss.length?`<h2>${g?Li(...GRP[g]):Li('未分組','Ungrouped')} <span class="small mute">${ss.length}</span></h2><div class="cards" style="margin-top:12px">${ss.map(card).join('')}</div>`:''}).join('')}<h2>${Li('尚未上傳週報','No weekly reports yet')}</h2>${miniList(D.students.filter(s=>!hasData(s)))}`;
 
 /* ---------- 文獻卡與心得表單 ---------- */
 const QS_OLD=[['background','背景：這個領域目前在做什麼？','Background: what is the field currently doing?'],['problem','要解決的問題：作者想解決什麼？為什麼重要？','Problem: what do the authors address, and why does it matter?'],['prior','現有做法與瓶頸','Prior work and its bottlenecks'],['method','本篇的方法（材料、結構、製程、量測）','Method (materials, structure, process, measurements)'],['evidence','關鍵證據：除了效率，用哪些數據支持結論？','Key evidence: besides efficiency, what data support the conclusions?'],['novelty','創新點','Novelty'],['limits','優點與限制','Strengths and limitations'],['relevance','與我研究的關聯：哪些做法可以借用？','Relevance: what could I use in my own experiments?'],['questions','我還不懂的地方','Open questions']];
@@ -1233,6 +1294,7 @@ function pStudent(s){
   /* ④ 文獻 */
   {const recs=readsFor(s.id),wk=recs.filter(r=>r.week===thisWeek()).length,nts=notesOf(s.id);
    h+=sec(K('read'),Li('文獻','Literature'),(own?recNotice():'')+`<h4 style="margin:0 0 8px">${Li('推薦閱讀','Recommended')}</h4>`+(recs.length?`<div class="cards">${recs.map(r=>recCard(r,{})).join('')}</div>`:empty('目前沒有推薦文獻。','No recommendations yet.'))+(own?ownForm():'')+libTable(s)+`<h4 style="margin:16px 0 8px">${Li('閱讀心得','Reading notes')}</h4>`+(nts.length?`<div class="cards">${nts.map(noteCard).join('')}</div>`:empty('還沒有閱讀心得。','No reading notes yet.')),{meta:`${recs.length} ${I('篇推薦','recommended')}・${nts.length} ${I('篇心得','notes')}${wk?`・<span class="chip draft">${I('本週','This week')} ${wk}</span>`:''}`});}
+  if(own)h+=myExp(s);
   if(canSee)h+=sec(K('wb'),Li('研究工作台','Research workbench'),workbench(s,own&&ME.role==='student'),{meta:`${recsOf('kd',s.id).length} ${I('筆數據','data points')}・${recsOf('wait',s.id).filter(r=>!r.data.done).length} ${I('件等待中','waiting')}`});
   /* ⑤ 成果與期限 */
   {const cf=CONF().filter(c=>(c.students||[]).some(n=>isMe(s,n))),at=ATT().filter(a=>isMe(s,a.person)),aw=AWD().filter(a=>isMe(s,a.winner));
@@ -1344,12 +1406,12 @@ function pCal(){
   const all=events(),t0=iso(today()),past=location.hash==='#calendar-past';
   const ev=all.filter(e=>past?(e.end||e.d)<t0:(e.end||e.d)>=t0);if(past)ev.reverse();
   let h=`<h1>${L('行事曆','Calendar')}</h1><p class="mute">${L('研討會的各項截止日會自動列入；其他事項可由老師新增。','Conference deadlines are added automatically; the advisor can add other events.')}</p>${T()?recNotice():''}
-  <p>${T()?eb('event','','＋ 新增事項'):myMentees().length?ebx(true,'event','m-'+ME.sid+'-'+Date.now().toString(36),I('＋ 新增事項','＋ Add event')):''} <a class="small" href="#${past?'calendar':'calendar-past'}" style="margin-left:8px">${past?I('看接下來的日期','Show upcoming'):I('看過去的日期','Show past dates')}</a></p>`;
+  <p>${T()?eb('event','','＋ 新增事項'):AD()?ebx(true,'event','a-'+ME.sid+'-'+Date.now().toString(36),I('＋ 新增事項','＋ Add event')):myMentees().length?ebx(true,'event','m-'+ME.sid+'-'+Date.now().toString(36),I('＋ 新增事項','＋ Add event')):''} <a class="small" href="#${past?'calendar':'calendar-past'}" style="margin-left:8px">${past?I('看接下來的日期','Show upcoming'):I('看過去的日期','Show past dates')}</a></p>`;
   if(!ev.length)return h+empty('沒有日期。','No dates.');
   let last='';h+='<ul class="rep">';
   ev.forEach(e=>{const m=e.d.slice(0,7);if(m!==last){h+=`<li style="border:0;padding:18px 0 4px"><b class="num" style="font-size:17px">${m.replace('-','/')}</b></li>`;last=m}
     const a=-ago(e.d);
-    h+=`<li><span class="d">${md(e.d)}${e.end?'–'+md(e.end):''}</span><span class="chip ${e.kind==='due'?'draft':e.kind==='event'?'ok':''}">${e.kind==='due'?I('截止','Deadline'):e.kind==='event'?I('事項','Event'):I('研討會','Conference')}</span> ${esc(e.t)}${a>=0&&a<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}${e.note?`<div class="small mute">${esc(e.note)}</div>`:''} ${e.by&&stu(e.by)?`<span class="small mute">${I('建立','By')}${CO()}${whoName(e.by)}</span> `:''}${e.id?(T()?eb('event',e.id):String(e.id).startsWith('m-'+ME.sid+'-')?ebx(true,'event',e.id,I('編輯','Edit')):''):`<a class="small" href="#${e.go}">${I('查看','View')}</a>`}</li>`});
+    h+=`<li><span class="d">${md(e.d)}${e.end?'–'+md(e.end):''}</span><span class="chip ${e.kind==='due'?'draft':e.kind==='event'?'ok':''}">${e.kind==='due'?I('截止','Deadline'):e.kind==='event'?I('事項','Event'):I('研討會','Conference')}</span> ${esc(e.t)}${a>=0&&a<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}${e.note?`<div class="small mute">${esc(e.note)}</div>`:''} ${e.by&&(stu(e.by)||(D.meta.admins||{})[e.by])?`<span class="small mute">${I('建立','By')}${CO()}${whoName(e.by)}</span> `:''}${e.id?(T()?eb('event',e.id):(String(e.id).startsWith('m-'+ME.sid+'-')||String(e.id).startsWith('a-'+ME.sid+'-'))?ebx(true,'event',e.id,I('編輯','Edit')):''):`<a class="small" href="#${e.go}">${I('查看','View')}</a>`}</li>`});
   return h+'</ul>';
 }
 /* ---------- 檢視權限：主持人勾選每個人可以看到哪些同學 ---------- */
@@ -1513,7 +1575,7 @@ function show(res,code){
   EN=ME.role==='student'&&stu(ME.sid)?.lang==='en';
   document.documentElement.lang=EN?'en':'zh-Hant';
   $('#brand').innerHTML=EN?'FM Frontier Materials · Research Management':'FM 前瞻材料研究群 <span style="font-weight:500;opacity:.85">研究管理</span>';
-  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':(D.meta.staff?.teacher?.name||'Yu-Ching Huang')+' · Manager'):(EN?'':'成員 ')+(stu(ME.sid)?.name||'');
+  $('#role').textContent=T()?(ME.by!=='teacher'&&D.meta.staff?.[ME.by]?D.meta.staff[ME.by].name+' · Co-manager':(D.meta.staff?.teacher?.name||'Yu-Ching Huang')+' · Manager'):AD()?I('行政助理 ','Admin · ')+((D.meta.admins||{})[ME.sid]?.name||''):(EN?'':'成員 ')+(stu(ME.sid)?.name||'');
   $('#upd').textContent=I('資料更新','Updated')+'：'+D.meta.updated;$('#logout').textContent=I('登出','Sign out');
   REC=res.rows||[];RSTATE='ok';applyOv();$('#login').style.display='none';$('#app').style.display='block';route();
 }
