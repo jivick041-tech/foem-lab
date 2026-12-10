@@ -390,7 +390,7 @@ function applyOv(){
 }
 const CONF=()=>live('conf',D.conferences),ATT=()=>live('attend',D.attend),AWD=()=>live('award',D.awards),EVT=()=>live('event',D.events);
 const nrm=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
-const isMe=(s,name)=>{const n=nrm(name);return !!n&&[s.name,s.alias,s.en].some(x=>x&&nrm(x)===n)};
+const isMe=(s,name)=>{const n=nrm(name);return !!n&&(String(name).trim()===s.id||[s.name,s.alias,s.en].some(x=>x&&nrm(x)===n))};
 function span(t){
   t=String(t||'');const re=/(\d{4})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*[-~～]\s*\/?\s*(\d{1,2})(?:\s*\/\s*(\d{1,2}))?)?/g;let m,s=null,e=null;
   while((m=re.exec(t))){const y=+m[1],mo=+m[2],d=+m[3];const a=new Date(y,mo-1,d);if(!s)s=a;e=a;
@@ -405,7 +405,7 @@ const KHINT={psc:[['mech','電壓與 FF 損失拆解（QFLS、理想因子、SCL
 const KT=['mech','method','rel','perf','out'],KTL={mech:['機制／理解','Mechanism'],method:['方法建立','Method'],rel:['數據可信度','Reliability'],perf:['性能驗證','Performance'],out:['產出','Output']};
 const SL={mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦材料',opd:'有機光電',bio:'FBM Lab',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
 const F={
-  conf:[['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['early','早鳥日'],['regDue','報名截止日'],['submitDue','投稿期限'],['notice','摘要接受通知日'],['reimburseDue','核銷截止期限'],['owner','負責人'],['students','學生（以逗號分隔）','list'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
+  conf:[['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['early','早鳥日'],['regDue','報名截止日'],['submitDue','投稿期限'],['notice','摘要接受通知日'],['reimburseDue','核銷截止期限'],['owner','負責人'],['students','參加的學生（勾選）','pplid'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   attend:[['scope','國內／國際','sel',['國內','國際']],['conf','研討會名稱'],['date','舉辦日期'],['organizer','主辦單位'],['person','參與人'],['topic','論文主題'],['authors','作者序列','area'],['award','得獎資訊'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
   event:[['date','日期','date'],['title','事項'],['who','參加的人（勾選後會出現在他們的工作期限）','ppl'],['note','備註','area']],
@@ -492,7 +492,7 @@ const CFD=[['early','早鳥截止','Early-bird deadline'],['regDue','報名截�
 function dues(s){
   const out=[],t0=iso(today());
   const attendConf=new Set(ATT().filter(a=>isMe(s,a.person)).map(a=>nrm(a.conf)));
-  CONF().forEach(c=>{if(!((c.students||[]).some(n=>isMe(s,n))||attendConf.has(nrm(c.name))))return;const ce=span(c.date)?.e;if(ce&&ce<t0)return;
+  CONF().forEach(c=>{if(!((Array.isArray(c.students)?c.students:[]).some(n=>isMe(s,n))||attendConf.has(nrm(c.name))))return;const ce=span(c.date)?.e;if(ce&&ce<t0)return;
     CFD.forEach(([k,a,b])=>{const sp=span(c[k]);if(sp)out.push({key:`conf:${c.id}:${k}`,d:sp.e,t:I(a,b)+CO()+c.name,go:'conferences'})})});
   s.milestones.forEach((m,i)=>{if(m.due&&m.status!=='done')out.push({key:`ms:${s.id}:${i}:${zhOf(m.name)}`,d:m.due,t:I('里程碑','Milestone')+CO()+(EN&&m.name?.en?m.name.en:zhOf(m.name)),go:'s-'+s.id,fixed:true})});
   (s.projects||[]).forEach(p=>(p.tasks||[]).forEach(t=>{if(t.due&&t.status!=='done')out.push({key:`task:${p.key}:${t.name}`,d:t.due,t:I('研究工作','Project')+CO()+(EN&&t.en?t.en:t.name),go:'s-'+s.id,fixed:true})}));
@@ -591,22 +591,59 @@ function expForm(r){const d=r?.data||{},k=r?.key||'x-'+uid();
   <label>${I('狀態','Status')}<select name="status">${EXPST.map(s=>`<option value="${s[0]}" ${(d.status||'prep')===s[0]?'selected':''}>${I(s[1],s[2])}</option>`).join('')}</select></label><label>${I('備註（缺什麼、退件原因）','Note')}<input name="note" value="${esc(d.note||'')}"></label>
   <button class="btn" type="submit">${r?I('儲存','Save'):I('新增','Add')}</button>${r?` <button class="btn ghost" type="button" data-expdel="${esc(k)}">${I('刪除','Delete')}</button>`:''}</form>`}
 function expTable(xs,edit){if(!xs.length)return`<p class="small mute">${I('沒有項目。','None.')}</p>`;
-  return`<div class="scroll"><table class="tbl stack"><thead><tr><th>${I('單據日期','Date')}</th><th>${I('申請人','Claimant')}</th><th>${I('項目','Item')}</th><th>${I('金額','Amount')}</th><th>${I('經費來源','Funding')}</th><th>${I('狀態','Status')}</th><th>${I('備註','Note')}</th>${edit?'<th></th>':''}</tr></thead><tbody>${xs.map(r=>{const d=r.data,st=EXPST.find(s=>s[0]===(d.status||'prep'));return`<tr><td data-l="${I('日期','Date')}">${d.date?md(d.date):''}</td><td data-l="${I('申請人','Claimant')}">${expWho(d.who)}</td><td data-l="${I('項目','Item')}">${esc(d.item||'')}</td><td data-l="${I('金額','Amount')}" class="num">${d.amount?Number(String(d.amount).replace(/,/g,'')).toLocaleString():''}</td><td data-l="${I('經費','Funding')}">${esc(d.fund||'')}</td><td data-l="${I('狀態','Status')}"><span class="chip ${d.status==='done'?'ok':d.status==='back'?'draft':''}">${I(st[1],st[2])}</span></td><td data-l="${I('備註','Note')}" class="small">${esc(d.note||'')}</td>${edit?`<td><details class="cl"><summary class="small">${I('編輯','Edit')}</summary>${expForm(r)}</details></td>`:''}</tr>`}).join('')}</tbody></table></div>`}
+  return`<div class="scroll"><table class="tbl stack"><thead><tr><th>${I('單據日期','Date')}</th><th>${I('申請人','Claimant')}</th><th>${I('項目','Item')}</th><th>${I('金額','Amount')}</th><th>${I('經費來源','Funding')}</th><th>${I('狀態','Status')}</th><th>${I('備註','Note')}</th>${edit?'<th></th>':''}</tr></thead><tbody>${xs.map(r=>{const d=r.data,st=EXPST.find(s=>s[0]===(d.status||'prep'));return`<tr><td data-l="${I('日期','Date')}">${d.date?md(d.date):''}</td><td data-l="${I('申請人','Claimant')}">${expWho(d.who)}</td><td data-l="${I('項目','Item')}">${esc(d.item||'')}${d.conf?` <span class="chip ${['yes','paid'].includes(d.reg)?'ok':''}">${I(...(REGST.find(s=>s[0]===(d.reg||'no'))||REGST[0]).slice(1))}</span>`:''}</td><td data-l="${I('金額','Amount')}" class="num">${d.amount?Number(String(d.amount).replace(/,/g,'')).toLocaleString():''}</td><td data-l="${I('經費','Funding')}">${esc(d.fund||'')}</td><td data-l="${I('狀態','Status')}"><span class="chip ${d.status==='done'?'ok':d.status==='back'?'draft':''}">${I(st[1],st[2])}</span></td><td data-l="${I('備註','Note')}" class="small">${esc(d.note||'')}</td>${edit?`<td><details class="cl"><summary class="small">${I('編輯','Edit')}</summary>${expForm(r)}</details></td>`:''}</tr>`}).join('')}</tbody></table></div>`}
+/* 行政：研討會追蹤（誰參加哪一場、報名與核銷進度、各項期限） */
+const REGST=[['no','未報名','Not registered'],['yes','已報名','Registered'],['paid','已繳費','Paid']];
+const CDL=[['early','早鳥','Early bird'],['regDue','報名截止','Registration'],['submitDue','投稿截止','Submission'],['notice','接受通知','Notice'],['reimburseDue','核銷截止','Reimbursement']];
+const normC=x=>String(x||'').toLowerCase().replace(/[\s\-_（）()]/g,'');
+const sameConf=(a,b)=>{const x=normC(a),y=normC(b);return x&&y&&(x===y||x.includes(y)||y.includes(x))};
+const cpKey=(c,sid)=>`c-${c.id}-${sid}`;
+function confPeople(c){const ids=new Set();(Array.isArray(c.students)?c.students:String(c.students||'').split(/[,、，]/)).map(x=>String(x).trim()).filter(Boolean).forEach(n=>ids.add(sidByName(n)));
+  ATT().filter(a=>sameConf(a.conf,c.name)).forEach(a=>String(a.person||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean).forEach(n=>ids.add(sidByName(n))));
+  exps().filter(r=>r.data.conf===c.id&&r.data.who).forEach(r=>ids.add(r.data.who));return[...ids].filter(id=>stu(id))}
+const cpRec=(c,sid)=>REC.find(r=>r.type==='exp'&&r.key===cpKey(c,sid)&&!r.data?.deleted)?.data||{};
+const daysTo=d=>Math.round((pd(d)-today())/864e5);
+const dueChip=d=>{const n=daysTo(d);return`<span class="chip ${n<0?'':n<=7?'draft':''}" ${n>=0&&n<=7?'style="background:light-dark(#ffe1e1,#3a1414);color:var(--r)"':''}>${md(d)}${n>=0?`（${n===0?I('今天','today'):I(`剩 ${n} 天`,`${n}d`)}）`:`（${I('已過','past')}）`}</span>`};
+function confActive(){const t0=iso(today());return CONF().filter(c=>{const sp=span(c.date),rd=span(c.reimburseDue);return(sp&&daysTo(sp.e)>=-90)||(rd&&rd.e>=t0)}).sort((a,b)=>{const t0=iso(today()),ea=span(a.date)?.e||'9',eb2=span(b.date)?.e||'9',fa=ea>=t0,fb=eb2>=t0;return fa!==fb?(fa?-1:1):fa?ea.localeCompare(eb2):eb2.localeCompare(ea)})}
+function confAlerts(){const out=[];confActive().forEach(c=>{const ps=confPeople(c);
+  CDL.forEach(([k,zh,en])=>{const sp=span(c[k]);if(!sp)return;const n=daysTo(sp.e);if(n<0||n>30)return;
+    let who='';if(k==='regDue'||k==='early'){const left=ps.filter(id=>!['yes','paid'].includes(cpRec(c,id).reg));who=left.length?I('還沒報名：','Not registered: ')+left.map(id=>whoName(id)).join('、'):ps.length?I('都已報名','All registered'):I('還沒有登記參加的人','No participants yet')}
+    else if(k==='reimburseDue'){const left=ps.filter(id=>cpRec(c,id).status!=='done');who=left.length?I('還沒核銷：','Not reimbursed: ')+left.map(id=>whoName(id)).join('、'):I('都已核銷','All reimbursed')}
+    else if(ps.length)who=I('參加：','Participants: ')+ps.map(id=>whoName(id)).join('、');
+    out.push({d:sp.e,n,t:`${I(zh,en)}・${c.name}`,who,id:c.id})})});
+  exps().filter(r=>r.data.status==='back').forEach(r=>out.push({d:iso(today()),n:0,t:I('退件待補','Returned')+'・'+(r.data.item||''),who:expWho(r.data.who)+(r.data.note?'：'+r.data.note:''),id:''}));
+  return out.sort((a,b)=>a.d.localeCompare(b.d))}
+function confTrack(){const cs=confActive();if(!cs.length)return`<p class="small mute">${I('近期沒有研討會。','No upcoming conferences.')}</p>`;const ed=(AD()||OWNER())&&RSTATE==='ok';
+  return cs.map(c=>{const ps=confPeople(c),k='ad:c:'+c.id,pend=ps.filter(id=>{const r=cpRec(c,id);return!['yes','paid'].includes(r.reg)||r.status!=='done'}).length;
+    return`<details class="proj" data-sec="${esc(k)}" ${OPEN[k]??pend>0?'open':''} id="cf-${esc(c.id)}"><summary><span class="pt"><b>${esc(c.name)}</b><span class="small mute">${esc(c.date||'')}${c.location?'・'+esc(c.location):''}</span></span><span class="pm small">${ps.length} ${I('人','people')}${pend?`・<span class="chip draft">${pend} ${I('人未完成','pending')}</span>`:''}</span></summary><div class="pb">
+    <p class="small" style="margin:0 0 6px">${CDL.filter(([k2])=>span(c[k2])).map(([k2,zh,en])=>`${I(zh,en)} ${dueChip(span(c[k2]).e)}`).join('　')||I('尚未填期限','No deadlines yet')}</p>
+    ${ps.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th>${I('成員','Member')}</th><th>${I('報名','Registration')}</th><th>${I('核銷','Reimbursement')}</th><th>${I('金額','Amount')}</th><th>${I('備註','Note')}</th>${ed?'<th></th>':''}</tr></thead><tbody>${ps.map(id=>{const r=cpRec(c,id),key=cpKey(c,id);
+      return ed?`<tr><td>${whoName(id)}</td><td><select data-cp="${esc(key)}" data-f="reg" data-who="${esc(id)}" data-cfid="${esc(c.id)}" data-cn="${esc(c.name)}">${REGST.map(s=>`<option value="${s[0]}" ${(r.reg||'no')===s[0]?'selected':''}>${I(s[1],s[2])}</option>`).join('')}</select></td><td><select data-cp="${esc(key)}" data-f="status" data-who="${esc(id)}" data-cfid="${esc(c.id)}" data-cn="${esc(c.name)}">${EXPST.map(s=>`<option value="${s[0]}" ${(r.status||'prep')===s[0]?'selected':''}>${I(s[1],s[2])}</option>`).join('')}</select></td><td><input data-cp="${esc(key)}" data-f="amount" data-who="${esc(id)}" data-cfid="${esc(c.id)}" data-cn="${esc(c.name)}" value="${esc(r.amount||'')}" inputmode="decimal" style="width:7em"></td><td><input data-cp="${esc(key)}" data-f="note" data-who="${esc(id)}" data-cfid="${esc(c.id)}" data-cn="${esc(c.name)}" value="${esc(r.note||'')}"></td><td></td></tr>`
+      :`<tr><td>${whoName(id)}</td><td>${I(...(REGST.find(s=>s[0]===(r.reg||'no'))||REGST[0]).slice(1))}</td><td>${I(...(EXPST.find(s=>s[0]===(r.status||'prep'))||EXPST[0]).slice(1))}</td><td>${esc(r.amount||'')}</td><td>${esc(r.note||'')}</td></tr>`}).join('')}</tbody></table></div>`:`<p class="small mute">${I('還沒有登記參加的人。','No participants yet.')}</p>`}
+    ${ed?`<form class="cf" data-cpadd="${esc(c.id)}" data-cn="${esc(c.name)}"><select name="who"><option value="">${I('＋ 加入參加者…','＋ Add participant…')}</option>${D.students.filter(s=>isActive(s)&&!ps.includes(s.id)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn sm" type="submit">${I('加入','Add')}</button></form>`:''}</div></details>`}).join('')}
+document.addEventListener('change',async e=>{const x=e.target.closest?.('[data-cp]');if(!x)return;const k=x.dataset.cp,old=REC.find(r=>r.type==='exp'&&r.key===k)?.data||{};
+  const d={...old,who:x.dataset.who,conf:x.dataset.cfid,item:old.item||x.dataset.cn,[x.dataset.f]:x.value.trim()};if(!d.status)d.status='prep';if(!d.reg)d.reg='no';x.disabled=true;if(await save('exp',k,d))toast(I('已更新','Updated'));route(true)});
+document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-cpadd]');if(!f)return;e.preventDefault();const who=String(new FormData(f).get('who')||'');if(!who)return;const c={id:f.dataset.cpadd};
+  if(await save('exp',cpKey(c,who),{who,conf:c.id,item:f.dataset.cn,reg:'no',status:'prep'})){OPEN['ad:c:'+c.id]=true;route(true)}});
+
 let EXPQ='open';
 function pAdmin(){if(!(AD()||OWNER()))return pOverview();
-  const xs=exps(),open=xs.filter(r=>r.data.status!=='done'),sum=a=>a.reduce((s,r)=>s+(Number(String(r.data.amount||0).replace(/,/g,''))||0),0);
+  const xs=exps().filter(r=>!r.data.conf),open=xs.filter(r=>r.data.status!=='done'),sum=a=>a.reduce((s,r)=>s+(Number(String(r.data.amount||0).replace(/,/g,''))||0),0);
   const t0=iso(today()),cd=CONF().flatMap(c=>{const sp=span(c.reimburseDue);return sp&&sp.e>=t0&&-ago(sp.e)<=60?[{c,d:sp.e}]:[]}).sort((a,b)=>a.d.localeCompare(b.d));
-  let h=`<h1>${L('行政','Admin')}</h1><p class="mute">${I('報告繳交狀況、報帳追蹤與核銷期限。這頁只有行政助理與主持人看得到；研究內容不會顯示。','Report submissions, reimbursements and deadlines. Visible only to admin staff and the PI.')}</p>`;
-  h+=sec('ad:rep',Li('報告繳交狀況','Report submissions'),repStatus(),{open:true});
+  let h=`<h1>${L('行政','Admin')}</h1><p class="mute">${I('研討會報名與核銷、報帳追蹤、報告繳交狀況。這頁只有行政助理與主持人看得到；研究內容不會顯示。','Conference registration and reimbursement, expenses and report submissions. Admin staff and the PI only.')}</p>`;
+  const al=confAlerts();
+  h+=`<div class="tbox"><div class="lab">📌 ${I('30 天內要注意','Coming up in 30 days')}</div>${al.length?`<ul class="small" style="margin:4px 0 0;padding-left:18px">${al.map(a=>`<li><b>${a.n<=7?'🔴 ':''}${md(a.d)}${a.n>=0?`（${a.n===0?I('今天','today'):I(`剩 ${a.n} 天`,`${a.n}d`)}）`:''}</b> ${a.id?`<a href="#admin" data-cfjump="${esc(a.id)}">${esc(a.t)}</a>`:esc(a.t)}${a.who?`<br><span class="mute">${esc(a.who)}</span>`:''}</li>`).join('')}</ul>`:`<p class="small mute" style="margin:0">${I('30 天內沒有到期的事項。','Nothing due in 30 days.')}</p>`}</div>`;
+  h+=sec('ad:conf2',Li('研討會追蹤','Conferences'),`<p class="small mute" style="margin:0 0 6px">${I('參加者會自動從研討會清單的「學生」欄與參加紀錄帶入，也可以在下面手動加入。報名、核銷狀態改了就自動存檔，學生在自己頁面的「我的報帳」看得到。','Participants come from the conference list and presentation records; you can add more. Changes save automatically.')}</p>${confTrack()}`,{open:true});
   const show=EXPQ==='open'?open:xs;
-  h+=sec('ad:exp',Li('報帳','Reimbursements'),`<p class="small">${I(`未完成 ${open.length} 筆，共 ${sum(open).toLocaleString()} 元`,`${open.length} open, NTD ${sum(open).toLocaleString()}`)}${EXPST.filter(s=>s[0]!=='done').map(s=>`・${I(s[1],s[2])} ${open.filter(r=>(r.data.status||'prep')===s[0]).length}`).join('')}　<a href="#" data-expq="${EXPQ==='open'?'all':'open'}">${EXPQ==='open'?I('顯示全部（含已核銷）','Show all'):I('只看未完成','Open only')}</a></p>
+  h+=sec('ad:exp',Li('其他報帳','Other reimbursements'),`<p class="small">${I(`未完成 ${open.length} 筆，共 ${sum(open).toLocaleString()} 元`,`${open.length} open, NTD ${sum(open).toLocaleString()}`)}${EXPST.filter(s=>s[0]!=='done').map(s=>`・${I(s[1],s[2])} ${open.filter(r=>(r.data.status||'prep')===s[0]).length}`).join('')}　<a href="#" data-expq="${EXPQ==='open'?'all':'open'}">${EXPQ==='open'?I('顯示全部（含已核銷）','Show all'):I('只看未完成','Open only')}</a></p>
     <details class="cl"><summary class="small">${I('＋ 新增報帳','＋ New item')}</summary>${expForm(null)}</details>${expTable(show,true)}`,{open:true});
-  h+=sec('ad:conf',Li('研討會核銷截止（60 天內）','Conference reimbursement deadlines (60 days)'),cd.length?`<ul class="rep">${cd.map(x=>`<li><span class="d">${md(x.d)}</span>${esc(x.c.name)}${-ago(x.d)<=14?` <span class="chip draft">${I('14 天內','Within 14 days')}</span>`:''}</li>`).join('')}</ul>`:`<p class="small mute">${I('60 天內沒有核銷截止。','None in 60 days.')}</p>`,{open:true});
+  h+=sec('ad:rep',Li('報告繳交狀況','Report submissions'),repStatus(),{open:false});
   return h}
 function myExp(s){const xs=exps().filter(r=>r.data.who===s.id);return xs.length?sec(s.id+':exp',Li('我的報帳','My reimbursements'),expTable(xs,false),{meta:`${xs.filter(r=>r.data.status!=='done').length} ${I('筆處理中','in progress')}`,open:xs.some(r=>r.data.status!=='done')}):''}
 document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-expform]');if(!f)return;e.preventDefault();const fd=new FormData(f),d={};EXPF.forEach(([k])=>d[k]=String(fd.get(k)||'').trim());const old=REC.find(r=>r.type==='exp'&&r.key===f.dataset.expform);
   const b=f.querySelector('button[type=submit]');b.disabled=true;if(await save('exp',f.dataset.expform,{...(old?.data||{}),...d})){toast(I('已儲存','Saved'));route(true)}else b.disabled=false});
-document.addEventListener('click',async e=>{const q=e.target.closest?.('[data-expq]');if(q){e.preventDefault();EXPQ=q.dataset.expq;route(true);return}
+document.addEventListener('click',async e=>{const cj=e.target.closest?.('[data-cfjump]');if(cj){e.preventDefault();OPEN['ad:c:'+cj.dataset.cfjump]=true;OPEN['ad:conf2']=true;route(true);document.getElementById('cf-'+cj.dataset.cfjump)?.scrollIntoView({behavior:'smooth',block:'start'});return}
+  const q=e.target.closest?.('[data-expq]');if(q){e.preventDefault();EXPQ=q.dataset.expq;route(true);return}
   const x=e.target.closest?.('[data-expdel]');if(x){const r=REC.find(y=>y.type==='exp'&&y.key===x.dataset.expdel);if(r&&confirm(I('刪除這筆報帳？','Delete?'))){await save('exp',r.key,{...r.data,deleted:true});route(true)}return}
   const c=e.target.closest?.('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast(I('已複製','Copied'))}catch(err){prompt(I('請複製：','Copy:'),c.dataset.copy)}}});
 
@@ -1297,7 +1334,7 @@ function pStudent(s){
   if(own)h+=myExp(s);
   if(canSee)h+=sec(K('wb'),Li('研究工作台','Research workbench'),workbench(s,own&&ME.role==='student'),{meta:`${recsOf('kd',s.id).length} ${I('筆數據','data points')}・${recsOf('wait',s.id).filter(r=>!r.data.done).length} ${I('件等待中','waiting')}`});
   /* ⑤ 成果與期限 */
-  {const cf=CONF().filter(c=>(c.students||[]).some(n=>isMe(s,n))),at=ATT().filter(a=>isMe(s,a.person)),aw=AWD().filter(a=>isMe(s,a.winner));
+  {const cf=CONF().filter(c=>(Array.isArray(c.students)?c.students:[]).some(n=>isMe(s,n))),at=ATT().filter(a=>isMe(s,a.person)),aw=AWD().filter(a=>isMe(s,a.winner));
    const pp=D.papers.filter(x=>x.first===s.id||(x.authors||[]).includes(s.id)),th=D.thesis.find(t=>t.student===s.id);
    const du=canSee?inner(()=>dueSection(s)):null,c=checkout(s.id);
    const showCo=canSee&&(T()||mentee(s)||c.self||c.ok||(/碩二|M2/.test(s.degree||'')&&iso(today())>='2027-02-01'));
@@ -1376,7 +1413,7 @@ function pConf(){
   let h=`<h1>${L('研討會','Conferences')}</h1><p class="mute">${L('研討會清單、會議參加紀錄與得獎紀錄。','Conference list, presentations and awards.')}</p>${T()?recNotice():''}
   <h2>${Li('研討會清單','Conference list')} ${eb('conf','','＋ 新增研討會')}</h2>
   <div class="scroll"><table class="tbl wide"><thead><tr><th>${I('國內／國際','Scope')}</th><th>${I('研討會名稱','Conference')}</th><th>${I('主辦單位','Organizer')}</th><th>${I('地點','Venue')}</th><th>${I('舉辦日期','Dates')}</th><th>${I('早鳥日','Early bird')}</th><th>${I('報名截止日','Registration')}</th><th>${I('投稿期限','Submission')}</th><th>${I('摘要接受通知日','Acceptance')}</th><th>${I('核銷截止期限','Reimb. due')}</th><th>${I('負責人','Coordinator')}</th><th>${I('學生','Students')}</th><th>${I('核銷狀態','Reimb.')}</th><th>${I('報告檔案','File')}</th><th>${I('備註','Notes')}</th>${T()?'<th></th>':''}</tr></thead><tbody>
-  ${c.map(x=>`<tr class="${upcoming(x)?'up':''}"><td>${td(x.scope)}</td><td><b>${esc(x.name)}</b></td><td>${td(x.organizer)}</td><td>${td(x.location)}</td><td class="num">${td(x.date)}</td><td class="num">${td(x.early)}</td><td class="num">${td(x.regDue)}</td><td class="num">${td(x.submitDue)}</td><td class="num">${td(x.notice)}</td><td class="num">${td(x.reimburseDue)}</td><td>${td(x.owner)}</td><td>${td((x.students||[]).join('、'))}</td><td>${td(x.reimburse)}</td><td>${lk(x.fileLink)}</td><td>${td(x.note)}</td>${T()?`<td>${eb('conf',x.id)}</td>`:''}</tr>`).join('')}</tbody></table></div>
+  ${c.map(x=>`<tr class="${upcoming(x)?'up':''}"><td>${td(x.scope)}</td><td><b>${esc(x.name)}</b></td><td>${td(x.organizer)}</td><td>${td(x.location)}</td><td class="num">${td(x.date)}</td><td class="num">${td(x.early)}</td><td class="num">${td(x.regDue)}</td><td class="num">${td(x.submitDue)}</td><td class="num">${td(x.notice)}</td><td class="num">${td(x.reimburseDue)}</td><td>${td(x.owner)}</td><td>${td((Array.isArray(x.students)?x.students:String(x.students||'').split(/[,、，]/)).filter(Boolean).map(n=>stu(n)?stu(n).name:n).join('、'))}</td><td>${td(x.reimburse)}</td><td>${lk(x.fileLink)}</td><td>${td(x.note)}</td>${T()?`<td>${eb('conf',x.id)}</td>`:''}</tr>`).join('')}</tbody></table></div>
   <p class="small mute">${I('淡藍底＝尚未結束的研討會。','Highlighted rows are upcoming.')}</p>
   <h2>${Li('會議參加紀錄','Presentations')} ${eb('attend','','＋ 新增紀錄')}</h2>
   <div class="scroll"><table class="tbl wide"><thead><tr><th>${I('國內／國際','Scope')}</th><th>${I('研討會名稱','Conference')}</th><th>${I('舉辦日期','Dates')}</th><th>${I('主辦單位','Organizer')}</th><th>${I('參與人','Presenter')}</th><th>${I('論文主題','Paper topic')}</th><th>${I('作者序列','Authors')}</th><th>${I('得獎資訊','Award')}</th><th>${I('報告檔案','File')}</th><th>${I('備註','Notes')}</th>${T()?'<th></th>':''}</tr></thead><tbody>
