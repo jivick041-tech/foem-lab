@@ -153,6 +153,10 @@ a.card:hover{border-color:var(--co)}
 .sec>summary .meta{font-size:13.5px;color:var(--mute);margin-left:auto;display:flex;align-items:center;gap:6px}
 .sec>summary:hover h2{color:var(--co)}
 .secb{padding:0 0 20px}
+.tbox>.lab.fold{cursor:pointer;user-select:none}.tbox>.lab.fold::before{content:'▾ ';color:var(--mute)}.tbox.shut>.lab.fold::before{content:'▸ '}.tbox.shut>:not(.lab){display:none}
+
+.sec.sub>summary{padding:8px 0;min-height:36px}.sec.sub>summary h3{margin:0;font-size:16px}.sec.sub>.secb{padding:0 0 10px 4px}
+
 .sh{font-size:16px;margin:4px 0 10px}
 .projs{display:grid;gap:10px}
 .proj{border:1px solid var(--line);border-left:4px solid var(--co);border-radius:8px;background:var(--bg)}
@@ -322,7 +326,7 @@ async function ckPlanSave(s,p,fn){const raw=structuredClone(p._raw||projX(p));co
 /* 研究藍圖：階段、主研究、預期成果、成功指標、口試時間、版本與變更紀錄（存成 plan 類紀錄，key 為「學號|bp」） */
 const STG={learn:['學習階段','Learning'],explore:['探索階段','Exploring'],research:['研究階段','Research'],converge:['收斂階段','Converging']};
 const bpX=b=>b?({stage:b.stage||'research',title:b.title||'',titleEn:b.titleEn||'',goal:b.goal||'',goalEn:b.goalEn||'',outcomes:b.outcomes||[],kpis:(b.kpis||[]).map(k=>({type:k.type||'perf',label:k.label||'',target:k.target||'',current:k.current||''})),defense:b.defense||'',version:String(b.version||1),changelog:(b.changelog||[]).map(c=>({date:c.date||'',change:c.change||'',why:c.why||''}))}):null;
-const OPEN={};
+const OPEN=(()=>{try{return JSON.parse(localStorage.getItem('foem-open')||'{}')||{}}catch(e){return{}}})();const saveOpen=()=>{try{localStorage.setItem('foem-open',JSON.stringify(OPEN))}catch(e){}};
 let SECRAW=null;const inner=fn=>{SECRAW=[];fn();const r=SECRAW[0]||{body:'',meta:''};SECRAW=null;return r};
 const sec=(key,title,body,o={})=>{if(SECRAW){SECRAW.push({title,body,meta:o.meta||''});return''}const op=OPEN[key]??!!o.open;return`<details class="sec" data-sec="${esc(key)}" ${op?'open':''}><summary><h2>${title}</h2>${o.meta?`<span class="meta">${o.meta}</span>`:''}</summary><div class="secb">${body}</div></details>`};
 function view(type,key,base){
@@ -845,7 +849,7 @@ function pOverview(){
   }
   h+=mentorBox();
   if(ev.length)h+=`<h2>${Li('30 天內的日期','Next 30 days')}</h2><ul class="rep">${ev.map(e=>`<li><span class="d">${md(e.d)}</span>${esc(e.t)} <a class="small" href="#${e.go}">${I('查看','View')}</a></li>`).join('')}</ul>`;
-  h+=`<h2>${Li('全員進度','Progress by student')}</h2><div class="cards">${act.map(card).join('')}</div>`;
+  h+=`<h2>${Li('全員進度','Progress by student')}</h2>${[...GKEYS,''].map(g=>{const xs=act.filter(s=>g?s.group===g:!GKEYS.includes(s.group));return xs.length?`<h3>${g?GRP[g][0]:I('其他','Other')} <span class="small mute">${xs.length}</span></h3><div class="cards">${xs.map(card).join('')}</div>`:''}).join('')}`;
   if(wait.length)h+=`<h2>${Li('尚未上傳週報','No weekly reports yet')}</h2>${miniList(wait)}`;
   return h+subGrid();
 }
@@ -1616,7 +1620,21 @@ function pRoster(){
 
 /* ---------- 互動與圖 ---------- */
 const obs=[];
+/* 有標題的段落一律可收合（狀態記在瀏覽器，下次開啟維持） */
+function foldify(){const main=$('#main');if(!main)return;const pg=(location.hash.slice(1)||'home').replace(/^s-.*/,'s');
+  const wrap=(c,tag)=>{[...c.children].forEach(el=>{if(el.tagName!==tag)return;const k='auto:'+pg+':'+el.textContent.replace(/\s+/g,' ').trim().slice(0,40);
+    const d=document.createElement('details');d.className='sec auto'+(tag==='H3'?' sub':'');d.dataset.sec=k;d.open=OPEN[k]??true;
+    const sm=document.createElement('summary');el.before(d);sm.appendChild(el);d.appendChild(sm);const b=document.createElement('div');b.className='secb';
+    let n=d.nextSibling;while(n&&!(n.nodeType===1&&(n.tagName===tag||n.tagName==='H1'||n.tagName==='H2'||(n.tagName==='DETAILS'&&n.classList.contains('sec')&&!n.classList.contains('sub')&&tag==='H2'))))
+    {const nx=n.nextSibling;b.appendChild(n);n=nx}d.appendChild(b)})};
+  [main,...main.querySelectorAll('section')].forEach(c=>wrap(c,'H2'));
+  [main,...main.querySelectorAll('.secb,section')].forEach(c=>{if(!c.closest('.card,.tbox,table'))wrap(c,'H3')});
+  main.querySelectorAll('.tbox').forEach(t=>{const l=t.firstElementChild;if(!l||!l.classList.contains('lab')||t.children.length<2||t.dataset.fold)return;t.dataset.fold=1;
+    const k='tb:'+pg+':'+l.textContent.replace(/\s+/g,' ').trim().slice(0,30);l.classList.add('fold');if(OPEN[k]===false)t.classList.add('shut');
+    l.addEventListener('click',e=>{if(e.target.closest('a,button,select,input'))return;const s=t.classList.toggle('shut');OPEN[k]=!s;saveOpen()})});
+}
 function after(){
+  foldify();
   obs.splice(0).forEach(o=>o.disconnect());
   document.querySelectorAll('[data-chart]').forEach(box=>{const[id,i]=box.dataset.chart.split(':');const m=stu(id).metrics[+i];watch(box,()=>line(box,m))});
   const net=document.querySelector('[data-net]');if(net)watch(net,()=>network(net));
@@ -1656,7 +1674,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-cka
   else ok=await ckPlanSave(s,p,{tid,edit:x=>{x.checks=[...(x.checks||[]),c]}});
   if(ok){OPEN[s.id+':ck:'+pid+':'+tid]=true;applyOv();route(true)}else b.disabled=false});
 
-document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)OPEN[d.dataset.sec]=d.open},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec){OPEN[d.dataset.sec]=d.open;clearTimeout(saveOpen.t);saveOpen.t=setTimeout(saveOpen,300)}},true);
 document.addEventListener('input',e=>{const q=e.target.closest?.('[data-libq]');if(!q)return;const v=q.value.trim().toLowerCase();q.nextElementSibling.querySelectorAll('tr[data-lib]').forEach(r=>r.style.display=!v||r.dataset.lib.includes(v)?'':'none')});
 let DRAG=null;
 document.addEventListener('dragstart',e=>{const g=e.target.closest?.('.drag');if(!g)return;DRAG=g.closest('.row');DRAG.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','')}catch(_){}});
