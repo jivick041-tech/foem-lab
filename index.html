@@ -636,8 +636,8 @@ const czKey=c=>'cz-'+c.id;
 const isClosed=c=>!!REC.find(r=>r.type==='exp'&&r.key===czKey(c)&&!r.data?.deleted)?.data?.closed;
 const confEnded=c=>{const sp=span(c.date);return!!sp&&sp.e<iso(today())};
 const yearOf=c=>(span(c.date)?.s||'').slice(0,4)||I('未填日期','No date');
-function confActive(){return CONF().filter(c=>!isClosed(c)&&(span(c.date)||span(c.regDue)||span(c.early))).sort((a,b)=>{const t0=iso(today()),ea=span(a.date)?.e||'9',eb2=span(b.date)?.e||'9',fa=ea>=t0,fb=eb2>=t0;return fa!==fb?(fa?-1:1):fa?ea.localeCompare(eb2):eb2.localeCompare(ea)})}
-function confActiveOld(){const t0=iso(today());return CONF().filter(c=>{const sp=span(c.date),rd=span(c.reimburseDue);return(sp&&daysTo(sp.e)>=-90)||(rd&&rd.e>=t0)}).sort((a,b)=>{const t0=iso(today()),ea=span(a.date)?.e||'9',eb2=span(b.date)?.e||'9',fa=ea>=t0,fb=eb2>=t0;return fa!==fb?(fa?-1:1):fa?ea.localeCompare(eb2):eb2.localeCompare(ea)})}
+function confActive(){return CONF().filter(c=>!isClosed(c)&&(span(c.date)||span(c.regDue)||span(c.early))).sort((a,b)=>{const t0=iso(today()),ea=span(a.date)?.e||'9',eb2=span(b.date)?.e||'9',fa=ea>=t0,fb=eb2>=t0;return eb2.localeCompare(ea)})}
+function confActiveOld(){const t0=iso(today());return CONF().filter(c=>{const sp=span(c.date),rd=span(c.reimburseDue);return(sp&&daysTo(sp.e)>=-90)||(rd&&rd.e>=t0)}).sort((a,b)=>{const t0=iso(today()),ea=span(a.date)?.e||'9',eb2=span(b.date)?.e||'9',fa=ea>=t0,fb=eb2>=t0;return eb2.localeCompare(ea)})}
 function confAlerts(){const out=[];confActive().forEach(c=>{const ps=confPeople(c);
   CDL.forEach(([k,zh,en])=>{const sp=span(c[k]);if(!sp)return;const n=daysTo(sp.e);if(n<0||n>30)return;
     let who='';if(k==='regDue'||k==='early'){const left=ps.filter(id=>!['yes','paid'].includes(cpRec(c,id).reg));who=left.length?I('還沒報名：','Not registered: ')+left.map(id=>whoName(id)).join('、'):ps.length?I('都已報名','All registered'):I('還沒有登記參加的人','No participants yet')}
