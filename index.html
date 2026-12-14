@@ -373,7 +373,7 @@ function applyOv(){
     s.metrics=(v.data?.items||[]).map(m=>({name:m.name,unit:m.unit||'',target:m.target===''||m.target==null?null:+m.target,points:String(m.points||'').split(/[,，;\n]/).map(x=>x.split('=')).filter(x=>x.length===2&&x[0].trim()).map(x=>[x[0].trim(),+x[1]]).filter(x=>!isNaN(x[1]))})).filter(m=>m.points.length);
     const dates=new Set([...s.reports.map(r=>r.date),...REC.filter(r=>r.type==='rep'&&r.key.startsWith(s.id+'|')).map(r=>r.key.split('|')[1]),...REC.filter(r=>r.type==='draft'&&r.key.startsWith('rep|'+s.id+'|')).map(r=>r.key.split('|')[2])]);
     s.reports=[...dates].sort().map(dt=>{const b=s.reports.find(r=>r.date===dt);const bd=b&&b.summary?{summary:zhOf(b.summary),summaryEn:b.summary?.en||'',ms:zhOf(b.ms)||'',file:b.file||''}:null;
-      const w=view('rep',s.id+'|'+dt,bd);if(w.deleted)return null;return{date:dt,state:w.state,summary:w.data?(w.data.summaryEn?{zh:w.data.summary,en:w.data.summaryEn}:w.data.summary):'',ms:w.data?.ms||'',file:w.data?.file||b?.file||''}}).filter(Boolean);
+      const w=view('rep',s.id+'|'+dt,bd);if(w.deleted)return null;return{date:dt,state:w.state,summary:w.data?(w.data.summaryEn?{zh:w.data.summary,en:w.data.summaryEn}:w.data.summary):'',ms:w.data?.ms||'',file:w.data?.file||b?.file||'',url:b?.url||''}}).filter(Boolean);
     const pk=s.id+'|proj|',bp2=s.projects||[];
     const pids=[...new Set([...bp2.map(p=>p.id),...REC.filter(r=>r.type==='plan'&&r.key.startsWith(pk)).map(r=>r.key.slice(pk.length)),...REC.filter(r=>r.type==='draft'&&r.key.startsWith('plan|'+pk)).map(r=>r.key.slice(5+pk.length))])];
     {const xs=(tag,base)=>{const pre=s.id+'|'+tag+'|',ids=[...new Set([...Object.keys(base||{}),...REC.filter(r=>r.type==='plan'&&r.key.startsWith(pre)).map(r=>r.key.slice(pre.length)),...REC.filter(r=>r.type==='draft'&&r.key.startsWith('plan|'+pre)).map(r=>r.key.slice(5+pre.length))])],o={};ids.forEach(id=>{const w=view('plan',pre+id,base?.[id]||null);if(w.data&&!w.deleted)o[id]={data:w.data,state:w.state,key:pre+id}});return o};s.qx=xs('q',s.quarters);s.mx=xs('m',s.months)}
@@ -1345,7 +1345,8 @@ function quarterSection(s){
   return sec(s.id+':qr',Li('季報','Quarterly report'),h,{meta:`${qLbl(cq)} ${mine.some(r=>r.key===cq)?I('已繳交','submitted'):I('截止','due')+' '+md(qEnd(cq))}`});
 }
 const repEb=(s,r)=>eb('rep',s.id+'|'+r.date,'審閱／編輯',{summary:zhOf(r.summary)||'',summaryEn:r.summary?.en||'',ms:zhOf(r.ms)||'',file:r.file});
-const repLine=(s,r)=>`<div class="small" style="margin:2px 0 6px">📄 ${esc(r.file||md(r.date))} ${stc(r.state)} ${repEb(s,r)}${r.summary?`<br><span style="font-size:15px">${tx(r.summary)}</span>`:''}${r.ms?`<br><span class="chip">${I('推進','Advanced')}${CO()}${tx(r.ms)}</span>`:''}</div>`;
+const repUrl=u=>/^https:\/\/(drive|docs)\.google\.com\//.test(u||'')?u:'';
+const repLine=(s,r)=>`<div class="small" style="margin:2px 0 6px">📄 ${repUrl(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${I('在雲端開啟這週的週報','Open this week’s report in Drive')}">${esc(r.file||md(r.date))}</a> <a class="btn ghost sm" href="${esc(r.url)}" target="_blank" rel="noopener">${I('看週報','Open report')}</a>`:esc(r.file||md(r.date))} ${stc(r.state)} ${repEb(s,r)}${r.summary?`<br><span style="font-size:15px">${tx(r.summary)}</span>`:''}${r.ms?`<br><span class="chip">${I('推進','Advanced')}${CO()}${tx(r.ms)}</span>`:''}</div>`;
 const RTAB={};
 const defMonths=bp=>{const m=/(\d{4})-(\d{2})/.exec(bp?.defense||'');if(!m)return'';const n=(+m[1]-today().getFullYear())*12+(+m[2]-1-today().getMonth());return n>=0?`${I('距口試約','About')} ${n} ${I('個月','months to defense')}`:''};
 const decideOf=s=>REC.filter(r=>r.type==='self'&&r.sid===s.id&&String(r.data.decide||'').trim()&&ago(r.key)<=28).sort((a,b)=>b.key.localeCompare(a.key));
