@@ -1428,11 +1428,11 @@ function pStudent(s){
   }
   /* ② 進度回報：週／月／季分頁 */
   {const w=inner(()=>weekSection(s));
-   if(canSee){const m=inner(()=>monthSection(s)),q=inner(()=>quarterSection(s)),t=today(),cm=ymOf(t),near=d=>(pd(d)-t)/864e5<7;
+   {const m=inner(()=>monthSection(s)),q=inner(()=>quarterSection(s)),t=today(),cm=ymOf(t),near=d=>(pd(d)-t)/864e5<7;
      const on=RTAB[s.id]||(own&&near(qEnd(qOf(cm)))?'q':own&&near(mEnd(cm))?'m':'w');
      const tb=(k,lab)=>`<button type="button" class="rtb" data-rtab="${k}">${lab}</button>`;
      h+=sec(K('rp'),Li('進度回報','Progress reports'),`<div class="rtabs" data-on="${on}" data-sid="${s.id}"><div class="rtbar" role="tablist">${tb('w',I('週報','Weekly'))}${tb('m',I('月報','Monthly'))}${tb('q',I('季報','Quarterly'))}</div><div class="rp w">${w.body}</div><div class="rp m">${m.body}</div><div class="rp q">${q.body}</div></div>`,{open:true,meta:w.meta});
-   } else h+=sec(K('rp'),Li('進度回報','Progress reports'),w.body,{meta:w.meta});}
+   }}
   {const ai=T()?aiSection(s):null;if(ai)h+=sec(K('ai'),Li('AI 研究助理','AI research assistant'),ai.body,{meta:ai.meta});}
   /* ④ 文獻 */
   {const recs=readsFor(s.id),wk=recs.filter(r=>r.week===thisWeek()).length,nts=notesOf(s.id);
@@ -1609,7 +1609,7 @@ function visPanel(){
   const viewers=[...staff,...D.students.map(s=>({id:s.id,name:nmPlain(s.id)}))];
   const grid=v=>`<p class="small" style="margin:0 0 6px"><b>整個群組（之後加入的同學也自動可見）</b>　${GKEYS.map(g=>`<label class="chk" style="display:inline-flex;font-weight:400;margin-right:12px"><input type="checkbox" data-visg="${v.id}" data-grp="${g}" ${visGrp(v.id).includes(g)?'checked':''}> ${gN(g)}</label>`).join('')}</p><div class="vgrid">${D.students.map(s=>{const self=s.id===v.id,men=!v.staff&&mentorsOf(s.id).includes(v.id),grp=!!(s.group&&visGrp(v.id).includes(s.group));return`<label class="small"><input type="checkbox" data-vis="${v.id}" data-see="${s.id}" ${self||men||grp?'checked disabled':visSee(v.id).includes(s.id)?'checked':''} ${RSTATE!=='ok'?'disabled':''}> ${nmPlain(s.id)}${self?'（本人）':men?'（帶領）':grp?'（整組）':''}</label>`}).join('')}</div>
     <p style="margin:6px 0 0"><button class="btn ghost sm" type="button" data-visall="${v.id}">全選</button> <button class="btn ghost sm" type="button" data-visnone="${v.id}">全部取消</button></p>`;
-  return `<h2>${Li('檢視權限','Who can see whom')}</h2><p class="small mute" style="margin:0 0 8px">只有您能設定。學生預設只看得到自己，共同管理者預設誰都看不到；勾選後立即生效。<b>一般同學勾選別人後，可以看對方的工作卡、週報、會議紀錄與回饋，互相交流，但只能看、不能修改；老師評估只有小主管與共同管理者看得到。</b>小主管自動看得到他帶的同學（標示「帶領」），並可以修改與給回饋；勾選「整個群組」的同學標示「整組」。共用頁面（期刊投稿、學位論文、整合建議、關卡會議）也只會列出看得到的同學；研討會與行事曆維持全實驗室共用。</p>
+  return `<h2>${Li('檢視權限','Who can see whom')}</h2><p class="small mute" style="margin:0 0 8px">只有您能設定。學生預設只看得到自己，共同管理者預設誰都看不到；勾選後立即生效。<b>一般同學勾選別人後，可以看對方的工作卡、週報、月報、季報、會議紀錄與回饋，互相交流，但只能看、不能修改；老師評估只有小主管與共同管理者看得到。</b>小主管自動看得到他帶的同學（標示「帶領」），並可以修改與給回饋；勾選「整個群組」的同學標示「整組」。共用頁面（期刊投稿、學位論文、整合建議、關卡會議）也只會列出看得到的同學；研討會與行事曆維持全實驗室共用。</p>
   <div class="vlist">${viewers.map(v=>{const n=v.staff?visSee(v.id).length:new Set([...visSee(v.id),...D.students.filter(s=>mentorsOf(s.id).includes(v.id)).map(s=>s.id)]).size;
     const k='vis:'+v.id;return`<details class="sec" data-sec="${k}" ${OPEN[k]?'open':''}><summary><h2 style="font-size:16px">${esc(v.name)}${v.staff?' <span class="chip">Co-manager</span>':''}</h2><span class="meta">${v.staff?`可看 ${n} 位同學`:`本人${n?` ＋ ${n} 位`:''}`}</span></summary><div class="secb">${grid(v)}</div></details>`}).join('')}</div>`;
 }
