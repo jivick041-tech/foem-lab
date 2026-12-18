@@ -672,7 +672,7 @@ function confPeople(c){const ids=new Set();(Array.isArray(c.students)?c.students
   ATT().filter(a=>sameConf(a.conf,c.name)).forEach(a=>String(a.person||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean).forEach(n=>ids.add(sidByName(n))));
   exps().filter(r=>r.data.conf===c.id&&r.data.who).forEach(r=>ids.add(r.data.who));return[...ids].filter(id=>isPerson(id)||!!(D.names||{})[id])}
 const cpRec=(c,sid)=>REC.find(r=>r.type==='exp'&&r.key===cpKey(c,sid)&&!r.data?.deleted)?.data||{};
-const fee=v=>{const n=Number(String(v||'').replace(/[^\d.]/g,''));return n?n.toLocaleString():''};
+const fee=v=>{const t=String(v||'').trim();return /^\d+(\.\d+)?$/.test(t)?Number(t).toLocaleString():esc(t)};  // 只有純數字才加千分位，其他照原文
 const feeLine=c=>{const a=[];if(c.earlyFee||c.earlyFeeStu)a.push(`${I('早鳥','Early')} ${[c.earlyFee&&I('一般 ','Regular ')+fee(c.earlyFee),c.earlyFeeStu&&I('學生 ','Student ')+fee(c.earlyFeeStu)].filter(Boolean).join('／')}`);if(c.regFee||c.regFeeStu)a.push(`${I('一般報名','Standard')} ${[c.regFee&&I('一般 ','Regular ')+fee(c.regFee),c.regFeeStu&&I('學生 ','Student ')+fee(c.regFeeStu)].filter(Boolean).join('／')}`);return a.join('　')};
 const fileDue=c=>{const sp=span(c.date);return sp?addD(sp.s,-7):''};
 const PTYPE=[['','未定','TBD'],['oral','口頭','Oral'],['poster','海報','Poster']];
@@ -705,9 +705,9 @@ const CPT0='2026-12-18';  // 這天以前就過期、沒回報的步驟只請補
 const STL={old:['請補填','Please fill in'],ok:['完成','Done'],wait:['等待中','Waiting'],r:['已逾期','Overdue'],y:['7 天內到期','Due soon'],g:['未完成','To do'],na:['不需要','N/A']};
 function steps(c,id){const p=part(c,id),t0=iso(today()),noP=p.noPres||p.acc==='no',isS=!!stu(id);
   const d={abs:absOk(c,id),sub:!!p.subDone||p.legacy,acc:p.acc==='yes'||p.legacy,reg:p.reg==='paid',file:!!p.fileLink,docs:!!p.docs,rpt:!!p.rptDone,reimb:p.reimb==='done'};
-  if(d.reimb)d.docs=true;if(d.docs)d.reg=true;if(d.reg&&!noP)d.acc=true;if(d.acc||d.file)d.sub=true;if(d.sub)d.abs=true;
+  if(d.reimb)d.docs=true;  // 只顯示真正回報過的步驟，不推測
   return STEPS.map(([k,zh,en,f])=>{const due=f(c);let st;
-    if(p.skip||(k==='abs'&&!isS)||(noP&&['abs','sub','acc','file'].includes(k))||(p.acc==='no'&&['reg','docs','rpt','reimb'].includes(k)))st='na';
+    if(p.skip||(k==='abs'&&(!isS||d.sub&&!d.abs&&!p.absText&&!p.absLink))||(noP&&['abs','sub','acc','file'].includes(k))||(p.acc==='no'&&['reg','docs','rpt','reimb'].includes(k)))st='na';
     else if(d[k])st='ok';
     else if(k==='abs'&&(p.absText||p.absLink))st='wait';
     else if(k==='reimb')st=d.docs?'wait':'g';
