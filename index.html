@@ -438,7 +438,7 @@ const KHINT={psc:[['mech','電壓與 FF 損失拆解（QFLS、理想因子、SCL
 const KT=['mech','method','rel','perf','out'],KTL={mech:['機制／理解','Mechanism'],method:['方法建立','Method'],rel:['數據可信度','Reliability'],perf:['性能驗證','Performance'],out:['產出','Output']};
 const SL={draft:'撰寫中 Drafting',review:'請老師看 Ready for review',ok:'完成 Done',mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦材料',opd:'有機光電',bio:'FBM Lab',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
 const F={
-  conf:[['url','研討會官網網址'],['info','研討會網頁資訊：到官網把重要日期、地點、報名費那幾段複製貼上，按「自動帶入」就會填好下面空白的欄位','cfpaste'],['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['h1','早鳥報名','hd'],['early','早鳥截止日','sdate'],['earlyFee','早鳥費用・一般（元）','money'],['earlyFeeStu','早鳥費用・學生（元）','money'],['h2','一般報名','hd'],['regDue','報名截止日','sdate'],['regFee','報名費用・一般（元）','money'],['regFeeStu','報名費用・學生（元）','money'],['h3','其他期限','hd'],['submitDue','投稿期限','sdate'],['notice','摘要接受通知日','sdate'],['reimburseDue','核銷截止期限','sdate'],['owner','負責人'],['students','參加的學生（勾選）','pplid'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
+  conf:[['url','研討會官網網址'],['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['h1','早鳥報名','hd'],['early','早鳥截止日','sdate'],['earlyFee','早鳥費用・一般（元）','money'],['earlyFeeStu','早鳥費用・學生（元）','money'],['h2','一般報名','hd'],['regDue','報名截止日','sdate'],['regFee','報名費用・一般（元）','money'],['regFeeStu','報名費用・學生（元）','money'],['h3','其他期限','hd'],['submitDue','投稿期限','sdate'],['notice','摘要接受通知日','sdate'],['reimburseDue','核銷截止期限','sdate'],['owner','負責人'],['students','參加的學生（勾選）','pplid'],['reimburse','核銷狀態'],['topic','論文主題'],['fileName','報告檔案名稱'],['fileLink','報告檔案位置'],['note','補充說明／備註','area']],
   attend:[['confId','研討會（先在研討會清單建立）','confsel'],['people','發表人（勾選）','pplid'],['topic','論文題目'],['format','發表形式','sel',['','口頭','海報','邀請演講']],['authors','作者序列（可直接從通訊錄複製英文名）','area'],['award','得獎（沒有就空白；例：最佳海報獎）'],['fileLink','報告檔案連結'],['note','備註','area']],
   award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
   event:[['date','日期','date'],['title','事項'],['who','參加的人（勾選後會出現在他們的工作期限）','ppl'],['note','備註','area']],
@@ -490,7 +490,6 @@ function field([k,a,t,o],v){
   if(t==='sdate'){const sp=span(v);return`<label>${a}<input type="date" name="${k}" value="${sp?sp.e:''}">${v&&!sp?`<span class="small mute">${I('原本填的：','Was: ')}${esc(v)}</span>`:''}</label>`}
   if(t==='money')return`<label>${a}<input type="text" inputmode="decimal" name="${k}" value="${esc(v??'')}" placeholder="${I('例：4000','e.g. 4000')}"></label>`;
   if(t==='hd')return`<div class="fhd">${a}</div>`;
-  if(t==='cfpaste')return`<label>${a}<textarea name="${k}" maxlength="20000" style="min-height:120px" placeholder="${I('例：Important Dates　Abstract submission: September 28, 2026　Early-bird registration: October 19, 2026　Conference: January 18–20, 2027　Venue: Kyushu University…','e.g. Important dates, venue and registration fees copied from the website')}">${esc(v??'')}</textarea></label><p style="margin:-4px 0 10px"><button class="btn sm" type="button" data-cfparse>✨ ${I('自動帶入','Fill in')}</button> <span class="small mute" data-cfout></span></p>`;
   return`<label>${a}<input type="${t==='date'?'date':'text'}" name="${k}" value="${esc(v??'')}" placeholder="${esc(o||'')}"></label>`;
 }
 const rowHTML=(sub,r={})=>`<div class="row"><span class="drag" draggable="true" title="拖曳調整順序 Drag to reorder">⠿</span><span class="mv"><button type="button" class="btn ghost sm" data-mv="-1" aria-label="上移">↑</button><button type="button" class="btn ghost sm" data-mv="1" aria-label="下移">↓</button></span>${sub.map(([k,a,t,o])=>t==='hid'?`<input type="hidden" data-k="${k}" value="${esc(Array.isArray(r[k])?(r[k].length?JSON.stringify(r[k]):''):r[k]??'')}">`:t==='sel'?`<select data-k="${k}" aria-label="${a}">${o.map(x=>`<option value="${esc(x)}" ${String(r[k]??'')===x?'selected':''}>${esc(SL[x]??x)}</option>`).join('')}</select>`:t==='area'?`<textarea data-k="${k}" placeholder="${a}">${esc(r[k]??'')}</textarea>`:`<input data-k="${k}" type="${t==='date'?'date':'text'}" placeholder="${a}" value="${esc(r[k]??'')}" aria-label="${a}">`).join('')}<button type="button" class="btn ghost sm" data-delrow>✕</button></div>`;
@@ -518,7 +517,6 @@ async function saveEdit(del,draftOnly){
     if(t==='ppl'){d[k]=fd.getAll(k).join('、');return}
     if(t==='pplid'){d[k]=fd.getAll(k).map(String);return}
     if(t==='hd')return;
-    if(t==='cfpaste'){d[k]=String(fd.get(k)||'').trim().slice(0,20000);return}
     if(t==='sdate'){const v=String(fd.get(k)||'');d[k]=v?v.split('-').map(Number).join('/'):'';return}
     const v=fd.get(k);d[k]=t==='chk'?v==='on':t==='list'?String(v||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean):String(v??'').trim()});
   if(type==='ai'){const a=REC.find(r=>r.type==='ai'&&r.key===id)?.data||{},L2=x=>String(x||'').split('\n').map(y=>y.trim()).filter(Boolean);
@@ -681,41 +679,7 @@ document.addEventListener('click',async e=>{const x=e.target.closest?.('[data-cp
   if(!x.dataset.sid&&!confirm(I(`確認 ${ids.length} 位同學的回報？會依他們回報的內容更新報名、發表、檔案與核銷狀態。`,`Confirm reports from ${ids.length} people?`)))return;
   x.disabled=true;let n=0;for(const id of ids){if(ids.length>1)x.textContent=`${I('確認中','Confirming')} ${n+1}/${ids.length}`;if(!await cpConfirm(c,id))break;n++}
   if(n===ids.length)toast(ids.length>1?I(`已確認 ${n} 位`,`Confirmed ${n}`):I('已確認','Confirmed'));route(true)});
-/* 從貼上的研討會網頁文字找日期、地點、主辦與費用，只填空白欄位 */
-const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
-function cfDates(t,y0){const out=[],M='(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.?',D='(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?',R='\\s*(?:-|–|—|~|to|至|～)\\s*',add=(y,m,d,m2,d2)=>{y=+y||0;m=+m;d=+d;if(!(m>=1&&m<=12&&d>=1&&d<=31))return;const e=d2?{m:+(m2||m),d:+d2}:null;out.push({y,m,d,e})};
-  let x=String(t).replace(/\u00a0/g,' '),re;
-  re=new RegExp(`(\\d{4})\\s*[年/.-]\\s*(\\d{1,2})\\s*[月/.-]\\s*(\\d{1,2})\\s*日?(?:${R}(?:(\\d{1,2})\\s*[月/.-]\\s*)?(\\d{1,2})\\s*日?)?`,'gi');x=x.replace(re,(_,y,m,d,m2,d2)=>{add(y,m,d,m2,d2);return' '});
-  re=new RegExp(`${M}\\s+${D}(?:${R}(?:${M}\\s+)?${D})?,?\\s*(\\d{4})?`,'gi');x=x.replace(re,(_,mo,d,mo2,d2,y)=>{add(y,MON[mo.toLowerCase().slice(0,4)]||MON[mo.toLowerCase().slice(0,3)],d,mo2?MON[mo2.toLowerCase().slice(0,3)]:0,d2);return' '});
-  re=new RegExp(`${D}(?:${R}${D})?\\s+${M},?\\s*(\\d{4})?`,'gi');x=x.replace(re,(_,d,d2,mo,y)=>{add(y,MON[mo.toLowerCase().slice(0,3)],d2?d:d,0,d2);return' '});
-  re=/(?:^|[^\d])(\d{1,2})\s*月\s*(\d{1,2})\s*日/g;x.replace(re,(_,m,d)=>add(0,m,d));
-  return out.map(o=>{const y=o.y||y0;let e=o.e?{y:o.e.m<o.m?y+1:y,...o.e}:null;return{s:[y,o.m,o.d],e:e&&[e.y,e.m,e.d]}})}
-function cfParse(txt){const lines=String(txt).split(/\r?\n|(?<=[。；;])\s*/).map(x=>x.trim()).filter(Boolean),all=lines.join('\n');
-  const yrs=(all.match(/20\d\d/g)||[]).map(Number),y0=yrs.length?Math.max(...yrs):today().getFullYear(),o={},fee={};
-  const KEY=[['early',/\bearly\b|早鳥|優惠報名/i],['notice',/notif|acceptance|accept|錄取|接受通知|審查結果/i],['submitDue',/abstract|submission|submit|paper\s+due|full\s+paper|投稿|摘要/i],['regDue',/registration|register|報名|註冊/i],['reimburseDue',/^$/],['date',/conference\s+date|event\s+date|^dates?\b|held\s+(on|from)|舉辦|會議日期|會期|大會日期|研討會日期|conference\s*[:：]|symposium\s*[:：]|workshop\s*[:：]/i]];
-  const ymd=a=>a.join('/'),iso2=a=>a.map((v,i)=>i?String(v).padStart(2,'0'):v).join('-');
-  lines.forEach((l,i)=>{const nx=lines[i+1]||'',ds=cfDates(l,y0).length?cfDates(l,y0):KEY.some(([,re])=>re.test(nx))?[]:cfDates(nx,y0);if(!ds.length)return;const k=(KEY.find(([,re])=>re.test(l))||[])[0];if(!k||o[k])return;
-    if(k==='date'){const d=ds.find(x=>x.e)||ds[0];o.date=ymd(d.s)+(d.e?'-'+(d.e[0]!==d.s[0]?ymd(d.e):d.e[1]+'/'+d.e[2]):'')}else{const d=ds[ds.length-1];o[k]=iso2(d.e||d.s)}});
-  if(!o.date){const d=cfDates(all,y0).find(x=>x.e);if(d)o.date=ymd(d.s)+'-'+(d.e[0]!==d.s[0]?ymd(d.e):d.e[1]+'/'+d.e[2])}
-  const pick=re=>{for(const l of lines){const m=l.match(re);if(m&&m[1].trim().length>1)return m[1].trim().replace(/^[:：\s-]+/,'').slice(0,120)}};
-  o.location=pick(/(?:venue|location|place|地點|會場|地址)\s*[:：]?\s*(.+)/i);o.organizer=pick(/(?:organi[sz]ed\s+by|organi[sz]er|host(?:ed\s+by)?|主辦單位|主辦)\s*[:：]?\s*(.+)/i);
-  o.url=(all.match(/https?:\/\/[^\s<>"'，。）)]+/)||[])[0];
-  const amt=l=>(l.replace(/20\d\d[\/.-]\d{1,2}[\/.-]\d{1,2}|\b20\d\d\b/g,' ').match(/(?:NT\$|US\$|\$|USD|JPY|EUR|€|¥|￥|TWD|KRW|₩|CNY|RMB)?\s*\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?:NT\$|US\$|\$|USD|JPY|EUR|€|¥|￥|TWD|KRW|₩|CNY|RMB)\s*\d+(?:\.\d+)?|\b\d{3,6}(?:\.\d+)?\b(?:\s*(?:元|円|USD|JPY|EUR|TWD|KRW))?/gi)||[]).map(x=>x.trim());
-  const CUR='(?:NT\\$|US\\$|\\$|USD|JPY|EUR|€|¥|￥|TWD|KRW|₩|CNY|RMB)',AM=`(${CUR}?\\s*\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|${CUR}\\s*\\d+(?:\\.\\d+)?|\\d{3,6}(?:\\.\\d+)?)(?:\\s*(?:元|円|USD|JPY|EUR|TWD|KRW))?`,LB='(student|學生|研究生|non[\\s-]?student|general|regular|member|professional|faculty|participant|一般(?!報名|期間)|會員|教師|業界|非學生)';
-  const set=(k,v)=>{if(v&&!fee[k])fee[k]=v.trim()},isSt=w=>/^(student|學生|研究生)$/i.test(w);
-  let feeCtx=false;lines.forEach(l=>{if(/fee|price|registration|報名費|費用|註冊費|收費/i.test(l))feeCtx=true;if(!feeCtx)return;const E=/early|早鳥|優惠/i.test(l),Rg=/late|standard|on[\s-]?site|一般報名|一般期間|晚鳥|現場/i.test(l)||/^\s*regular\s*[:：]/i.test(l);
-    const ps=[...l.replace(/20\d\d[\/.-]\d{1,2}[\/.-]\d{1,2}/g,' ').matchAll(new RegExp(LB+'\\s*(?:fee)?\\s*[:：]?\\s*(?:[|｜]\\s*)?'+AM,'gi'))],am=[...l.matchAll(new RegExp(AM,'gi'))].map(m=>m[1]).filter(x=>!/^20\d\d$/.test(x.trim()));
-    const lab=(l.match(new RegExp('^\\s*'+LB,'i'))||[])[1];
-    if(lab&&am.length>=2&&!E&&!Rg){const st=isSt(lab);set(st?'earlyFeeStu':'earlyFee',am[0]);set(st?'regFeeStu':'regFee',am[1]);return}
-    ps.forEach(m=>{const st=isSt(m[1]);set(st?(E?'earlyFeeStu':'regFeeStu'):(E?'earlyFee':'regFee'),m[2])})});
-  Object.assign(o,fee);if(lines[0]&&!/[:：]/.test(lines[0])&&lines[0].length<=120&&!cfDates(lines[0],y0).length)o.name=lines[0];
-  if(/international|world|asia|global|國際/i.test(all))o.scope='國際';
-  Object.keys(o).forEach(k=>o[k]||delete o[k]);return o}
-const CFL={url:'官網',name:'名稱',organizer:'主辦',location:'地點',date:'舉辦日期',early:'早鳥截止',earlyFee:'早鳥費用・一般',earlyFeeStu:'早鳥費用・學生',regDue:'報名截止',regFee:'報名費用・一般',regFeeStu:'報名費用・學生',submitDue:'投稿期限',notice:'接受通知',scope:'國內／國際'};
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cfparse]');if(!b)return;const f=b.closest('form'),o=cfParse(f.elements.info.value),got=[],kept=[];
-  Object.entries(o).forEach(([k,v])=>{const el=f.elements[k];if(!el)return;if(k==='scope'){if(el.value!==v){el.value=v;got.push(CFL[k])}return}if(String(el.value).trim()){if(String(el.value).trim()!==v)kept.push(CFL[k]);return}el.value=v;el.style.background='light-dark(#fff8e1,#2a2410)';got.push(CFL[k])});
-  f.querySelector('[data-cfout]').textContent=!got.length&&kept.length?I(`找到的資料（${kept.join('、')}）下面都已經有填，沒有覆蓋；要更新請先清空該欄再按一次。`,'Found data, but those fields are already filled.'):got.length?I(`已帶入：${got.join('、')}。黃底是自動填的，請核對。`,`Filled: ${got.length} fields (yellow). Please check.`)+(kept.length?I(`（${kept.join('、')} 原本已有內容，沒有覆蓋）`,''):''):I('沒找到可以帶入的日期或費用。請貼上含「Important Dates」「Registration」的段落。','Nothing found. Paste the dates and fees sections.')});
-const cfWeb=x=>{const u=/^https?:\/\//.test(x.url||'')?x.url:'';return(u?` <a class="small" href="${esc(u)}" target="_blank" rel="noopener">${I('官網','Website')} ↗</a>`:'')+(x.info?`<details class="cl" style="width:min(420px,70vw)"><summary class="small">📄 ${I('網頁資訊','Website info')}</summary><div class="small" style="white-space:pre-wrap;max-height:320px;overflow:auto;font-weight:400">${esc(x.info)}</div></details>`:'')};
+const cfWeb=x=>{const u=/^https?:\/\//.test(x.url||'')?x.url:'';return(u?` <a class="small" href="${esc(u)}" target="_blank" rel="noopener">${I('官網','Website')} ↗</a>`:'')};
 const daysTo=d=>Math.round((pd(d)-today())/864e5);
 const dueChip=d=>{const n=daysTo(d);return`<span class="chip ${n<0?'':n<=7?'draft':''}" ${n>=0&&n<=7?'style="background:light-dark(#ffe1e1,#3a1414);color:var(--r)"':''}>${md(d)}${n>=0?`（${n===0?I('今天','today'):I(`剩 ${n} 天`,`${n}d`)}）`:`（${I('已過','past')}）`}</span>`};
 const czKey=c=>'cz-'+c.id;
