@@ -697,16 +697,17 @@ function part(c,id){const p=cptR(c,id),a=cpRec(c,id),r=cpRep(c,id),pr=presFor(c,
   return{...p,title:p.title??pr.topic??'',authors:p.authors??pr.authors??'',fmt:p.fmt||({'口頭':'oral','海報':'poster','邀請演講':'invited'}[pr.format])||a.ptype||r.ptype||'',reg:p.reg??rg,
     fileLink:p.fileLink??(r.fileLink||pr.fileLink||''),docs:p.docs??(!!r.doc||['sent','done','back'].includes(a.status)),award:p.award??pr.award??'',reimb:a.status||'prep',reimbNote:a.note||'',legacy:!!pr.topic}}
 const absOk=(c,id)=>REC.some(r=>r.type==='mfb'&&r.key.startsWith(id+'|C'+c.id+'|')&&r.data?.ok);
-const docsDue=c=>{const e=span(c.date)?.e;if(!e)return'';const d=addD(e,14),rd=span(c.reimburseDue)?.e;return rd&&rd<d?rd:d};
+const afterDue=c=>{const e=span(c.date)?.e;return e?addD(e,7):''};
+const docsDue=c=>{const e=span(c.date)?.e;if(!e)return'';const d=addD(e,7),rd=span(c.reimburseDue)?.e;return rd&&rd<d?rd:d};
 const sdue=k=>c=>span(c[k])?.e||'';
-const STEPS=[['abs','摘要請老師看','Abstract review',c=>sdue('submitDue')(c)?addD(sdue('submitDue')(c),-7):''],['sub','投稿','Submission',sdue('submitDue')],['acc','接受','Acceptance',sdue('notice')],['reg','報名繳費','Registration',c=>sdue('early')(c)||sdue('regDue')(c)],['file','交檔案','Presentation file',fileDue],['docs','交單據','Receipts',docsDue],['reimb','核銷','Reimbursement',sdue('reimburseDue')]];
+const STEPS=[['abs','摘要請老師看','Abstract review',c=>sdue('submitDue')(c)?addD(sdue('submitDue')(c),-7):''],['sub','投稿','Submission',sdue('submitDue')],['acc','接受','Acceptance',sdue('notice')],['reg','報名繳費','Registration',c=>sdue('early')(c)||sdue('regDue')(c)],['file','交檔案','Presentation file',fileDue],['docs','交單據','Receipts',docsDue],['rpt','結案報告','Final report',afterDue],['reimb','核銷','Reimbursement',sdue('reimburseDue')]];
 const CPT0='2026-12-18';  // 這天以前就過期、沒回報的步驟只請補填，不算逾期
 const STL={old:['請補填','Please fill in'],ok:['完成','Done'],wait:['等待中','Waiting'],r:['已逾期','Overdue'],y:['7 天內到期','Due soon'],g:['未完成','To do'],na:['不需要','N/A']};
 function steps(c,id){const p=part(c,id),t0=iso(today()),noP=p.noPres||p.acc==='no',isS=!!stu(id);
-  const d={abs:absOk(c,id),sub:!!p.subDone||p.legacy,acc:p.acc==='yes'||p.legacy,reg:p.reg==='paid',file:!!p.fileLink,docs:!!p.docs,reimb:p.reimb==='done'};
+  const d={abs:absOk(c,id),sub:!!p.subDone||p.legacy,acc:p.acc==='yes'||p.legacy,reg:p.reg==='paid',file:!!p.fileLink,docs:!!p.docs,rpt:!!p.rptDone,reimb:p.reimb==='done'};
   if(d.reimb)d.docs=true;if(d.docs)d.reg=true;if(d.reg&&!noP)d.acc=true;if(d.acc||d.file)d.sub=true;if(d.sub)d.abs=true;
   return STEPS.map(([k,zh,en,f])=>{const due=f(c);let st;
-    if(p.skip||(k==='abs'&&!isS)||(noP&&['abs','sub','acc','file'].includes(k))||(p.acc==='no'&&['reg','docs','reimb'].includes(k)))st='na';
+    if(p.skip||(k==='abs'&&!isS)||(noP&&['abs','sub','acc','file'].includes(k))||(p.acc==='no'&&['reg','docs','rpt','reimb'].includes(k)))st='na';
     else if(d[k])st='ok';
     else if(k==='abs'&&(p.absText||p.absLink))st='wait';
     else if(k==='reimb')st=d.docs?'wait':'g';
@@ -728,6 +729,7 @@ function stepBody(c,id,x,p,w){const L2=(zh,en,h,cls='')=>`<label class="${cls}">
   case'reg':return(w?'':V('狀態','Status',p.reg==='paid'?I('已繳費','Paid'):p.reg==='yes'?I('已報名、未繳費','Registered, unpaid'):'')+V('收據','Receipt',lk(p.proof)))+F(L2('報名狀態','Status',fsel('reg',p.reg,[['','未報名','Not registered'],['yes','已報名、還沒繳費','Registered, unpaid'],['paid','已繳費','Paid']]))+L2('繳費日期','Paid on',fv('regDate',p.regDate,'','date'))+`<div>${fchk('early',p.early,I('早鳥價','Early-bird rate'))}</div>`+L2('收據或繳費證明連結（核銷要用）','Receipt link (needed for reimbursement)',fv('proof',p.proof,'https://…'),'w'));
   case'file':return`<p class="small mute" style="margin:2px 0">${I('會前 7 天繳交：口頭報告交簡報；海報要印，請交可列印的 PDF。','Due 7 days before: slides for oral talks, or a print-ready PDF for posters.')}</p>`+(w?'':V('檔案','File',lk(p.fileLink)))+F(L2('檔案的雲端連結','Cloud link to the file',fv('fileLink',p.fileLink,'https://…'),'w'));
   case'docs':{const st=EXPST.find(y=>y[0]===p.reimb)||EXPST[0];return`<p class="small" style="margin:2px 0">${I('核銷進度（行政填寫）','Reimbursement (admin)')}：<span class="chip ${p.reimb==='done'?'ok':p.reimb==='back'?'draft':''}">${I(st[1],st[2])}</span>${p.reimbNote&&(AD()||OWNER()||id===myPid())?` <span class="mute">${esc(p.reimbNote)}</span>`:''}</p>`+F(`<div>${fchk('docs',p.docs,I('✓ 單據已交給行政','✓ Receipts handed to the admin office'))}</div>`+L2('交單據日期','Date',fv('docsAt',p.docsAt,'','date')))}
+  case'rpt':return`<p class="small mute" style="margin:2px 0">${I('研討會結束後 7 天內繳交。','Due within 7 days after the conference.')}</p>`+(w?'':V('報告','Report',lk(p.rptLink)))+F(L2('結案報告的雲端連結','Cloud link to the report',fv('rptLink',p.rptLink,'https://…'),'w')+`<div class="w">${fchk('rptDone',p.rptDone,I('✓ 已繳交結案報告','✓ Final report submitted'))}</div>`);
   case'reimb':return'';}}
 function partPanel(c,id){const p=part(c,id),w=canPart(id),ss=steps(c,id),nx=nextStep(c,id);
   let h=`<div class="pb" style="padding:4px 0 10px">`;
@@ -735,7 +737,7 @@ function partPanel(c,id){const p=part(c,id),w=canPart(id),ss=steps(c,id),nx=next
   else if(p.skip)h+=`<p class="small"><span class="chip">${I('不參加','Not attending')}</span></p>`;else if(p.noPres)h+=`<p class="small"><span class="chip">${I('只參加、不發表','Attending only')}</span></p>`;
   h+=ss.filter(x=>x.k!=='reimb').map(x=>{const op=OPEN['cps:'+c.id+':'+id+':'+x.k]??(nx&&nx.k===x.k||x.st==='wait'&&x.k==='abs');
     return`<details class="stp ${x.st==='g'||x.st==='old'?'':x.st}" data-sec="cps:${esc(c.id)}:${esc(id)}:${x.k}" ${op?'open':''}><summary class="sth"><b>${I(x.zh,x.en)}</b> <span class="chip ${x.st==='ok'?'ok':x.st==='r'||x.st==='y'?'draft':''}">${I(...STL[x.st])}</span>${x.due&&x.st!=='ok'&&x.st!=='na'?` ${I('期限','due')} ${dueChip(x.due)}`:''}</summary>${x.st==='na'?'':stepBody(c,id,x,p,w)}</details>`}).join('');
-  const ended=confEnded(c);if(ended||p.award)h+=`<details class="stp" data-sec="cps:${esc(c.id)}:${esc(id)}:aft" ${OPEN['cps:'+c.id+':'+id+':aft']?'open':''}><summary class="sth"><b>${I('會後（得獎、筆記）','After the conference')}</b>${p.award?` <span class="chip ok">🏆 ${esc(p.award)}</span>`:''}</summary>${w?`<form class="cf2" data-cpt="${esc(c.id)}" data-sid="${esc(id)}" data-step="aft"><label>${I('得獎（沒有就空白）','Award (if any)')}${fv('award',p.award)}</label><label>${I('心得或筆記連結','Notes link')}${fv('notes',p.notes,'https://…')}</label><p class="w" style="margin:0"><button class="btn sm" type="submit">${I('儲存','Save')}</button></p></form>`:p.notes?`<p class="small"><a href="${esc(p.notes)}" target="_blank" rel="noopener">${I('筆記','Notes')}</a></p>`:''}</details>`;
+  const ended=confEnded(c);if(ended||p.award)h+=`<details class="stp" data-sec="cps:${esc(c.id)}:${esc(id)}:aft" ${OPEN['cps:'+c.id+':'+id+':aft']?'open':''}><summary class="sth"><b>${I('得獎','Award')}</b>${p.award?` <span class="chip ok">🏆 ${esc(p.award)}</span>`:''}</summary>${w?`<form class="cf2" data-cpt="${esc(c.id)}" data-sid="${esc(id)}" data-step="aft"><label>${I('得獎（沒有就空白）','Award (if any)')}${fv('award',p.award)}</label><p class="w" style="margin:0"><button class="btn sm" type="submit">${I('儲存','Save')}</button></p></form>`:p.notes?`<p class="small"><a href="${esc(p.notes)}" target="_blank" rel="noopener">${I('筆記','Notes')}</a></p>`:''}</details>`;
   return h+'</div>'}
 const partRow=(c,id)=>{const nx=nextStep(c,id),p=part(c,id),k='cp:'+c.id+':'+id;
   return`<details class="cpr" data-sec="${esc(k)}" ${OPEN[k]?'open':''}><summary><b>${whoName(id)}</b>${dots(c,id)}<span class="nx ${nx?.st==='r'?'r':''}">${p.skip?I('不參加','Not attending'):nx?`${I('下一步','Next')}：${I(nx.zh,nx.en)}${nx.due?'　'+md(nx.due):''}${nx.st==='r'?I('（逾期）',' (overdue)'):''}`:steps(c,id).some(x=>x.st==='wait')?I('等老師或行政處理','Waiting on reviewer/admin'):I('✓ 都完成了','✓ All done')}</span></summary>${partPanel(c,id)}</details>`};
@@ -750,7 +752,7 @@ const confNow=()=>CONF().filter(c=>!isClosed(c)&&(!span(c.date)||span(c.date).e>
 document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-cpt]');if(!f)return;e.preventDefault();if(PV){toast(I('預覽中不能修改','Read-only preview'));return}
   const c=CONF().find(x=>x.id===f.dataset.cpt),id=f.dataset.sid;if(!c)return;const d={...cptR(c,id)};
   [...f.elements].forEach(el=>{if(!el.name)return;if(el.type==='checkbox')d[el.name]=el.checked;else d[el.name]=String(el.value||'').trim()});
-  const bad=['absLink','proof','fileLink','notes'].find(k=>f.elements[k]&&d[k]&&!/^https?:\/\//.test(d[k]));if(bad){toast(I('連結請貼完整網址（https://…）','Paste a full https:// link'));return}
+  const bad=['absLink','proof','fileLink','notes','rptLink'].find(k=>f.elements[k]&&d[k]&&!/^https?:\/\//.test(d[k]));if(bad){toast(I('連結請貼完整網址（https://…）','Paste a full https:// link'));return}
   if(f.dataset.step==='file'&&d.fileLink)d.fileAt=iso(today());if(f.dataset.step==='abs')d.absAt=iso(today());d._by=meId();d._at=new Date().toISOString();
   const b=f.querySelector('button[type=submit]');b.disabled=true;if(await save('cpt',c.id,d,id!==ME.sid?id:undefined)){toast(I('已儲存','Saved'));route(true)}else b.disabled=false});
 /* 行政：只追單據與核銷 */
@@ -1680,7 +1682,7 @@ const canPres=a=>RSTATE==='ok'&&(T()||AD()||myPres(a));
 const awPending=a=>a.award&&a.awardOk===false;
 const attendedBy=(c,sid)=>confPeople(c).includes(sid)||(Array.isArray(c.students)?c.students:String(c.students||'').split(/[,、，]/)).some(n=>String(n).trim()===sid||isMe(stu(sid)||{},n));
 const presFor=(c,sid)=>ATT().filter(a=>(a.confId?a.confId===c.id:sameConf(a.conf,c.name))&&(((a.people||[]).includes(sid))||isMe(stu(sid)||{},a.person)));
-const presDue=c=>{const sp=span(c.date);return sp?addD(sp.e,7):''};
+const presDue=c=>{const sp=span(c.date);return sp?addD(sp.e,7):''};  // 結案報告、單據：研討會結束後 7 天
 /* 研討會參加申請：學生申請、小主管可代學弟妹申請；老師、共同管理員或小主管確認 */
 const cjRec=(c,sid)=>REC.filter(r=>r.type==='done'&&r.sid===sid&&r.key==='cj|'+c.id).pop()?.data||{};
 const confIds=c=>(Array.isArray(c.students)?c.students:String(c.students||'').split(/[,、，]/)).map(x=>String(x).trim()).filter(Boolean);
