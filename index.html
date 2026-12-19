@@ -236,6 +236,8 @@ select.f{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radi
 /* 研討會追蹤：姓名欄固定在左邊 */
 @media(min-width:601px){.tbl.cpt th:first-child,.tbl.cpt td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);min-width:190px;max-width:260px;box-shadow:1px 0 0 var(--line)}.tbl.cpt tr.cpp td:first-child{background:light-dark(#fff8e1,#2a2410)}}
 .cpt td:first-child .chip{white-space:normal}
+/* 舉辦日期：一天／多天 */
+.drg [hidden]{display:none}
 /* 研討會卡片與參加進度 */
 .cfc{margin:0 0 14px}.cfc .cft{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.cfc .cft b{font-size:18px}
 .cfc .dl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;margin:8px 0 4px}
@@ -451,9 +453,9 @@ const KHINT={psc:[['mech','電壓與 FF 損失拆解（QFLS、理想因子、SCL
 const KT=['mech','method','rel','perf','out'],KTL={mech:['機制／理解','Mechanism'],method:['方法建立','Method'],rel:['數據可信度','Reliability'],perf:['性能驗證','Performance'],out:['產出','Output']};
 const SL={draft:'撰寫中 Drafting',review:'請老師看 Ready for review',ok:'完成 Done',mech:'機制／理解',method:'方法建立',rel:'數據可信度',perf:'性能驗證',out:'產出',psc:'鈣鈦礦材料',opd:'有機光電',bio:'FBM Lab',none:'未分組',g:'綠 順利',y:'黃 有風險',r:'紅 卡住',n:'灰 無資料',todo:'未開始',doing:'進行中',done:'完成',gate:'關卡',proposed:'待老師決定（成員看不到）',approved:'老師同意',active:'進行中',closed:'已結案',rejected:'不推動',hold:'暫緩／待確認',stopped:'已停止',aim:'研究目標（主軸）',side:'支線（不計入主軸）',learn:'學習階段',explore:'探索階段',research:'研究階段',converge:'收斂階段','':'中英並陳',en:'外籍生：只顯示英文'};
 const F={
-  conf:[['url','研討會官網網址'],['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','','例 2026/10/31-11/5'],['h1','早鳥報名','hd'],['early','早鳥截止日','sdate'],['earlyFee','早鳥費用・一般（元）','money'],['earlyFeeStu','早鳥費用・學生（元）','money'],['h2','一般報名','hd'],['regDue','報名截止日','sdate'],['regFee','報名費用・一般（元）','money'],['regFeeStu','報名費用・學生（元）','money'],['h3','其他期限','hd'],['submitDue','投稿期限','sdate'],['notice','摘要接受通知日','sdate'],['reimburseDue','核銷截止期限','sdate'],['students','參加者（勾選）；每個人的投稿、報名、檔案與核銷在研討會卡片上各自回報','pplid'],['note','補充說明／備註','area']],
+  conf:[['url','研討會官網網址'],['scope','國內／國際','sel',['國內','國際']],['name','研討會名稱'],['organizer','主辦單位'],['location','地點'],['date','舉辦日期','drange'],['h1','早鳥報名','hd'],['early','早鳥截止日','sdate'],['earlyFee','早鳥費用・一般（元）','money'],['earlyFeeStu','早鳥費用・學生（元）','money'],['h2','一般報名','hd'],['regDue','報名截止日','sdate'],['regFee','報名費用・一般（元）','money'],['regFeeStu','報名費用・學生（元）','money'],['h3','其他期限','hd'],['submitDue','投稿期限','sdate'],['notice','摘要接受通知日','sdate'],['reimburseDue','核銷截止期限','sdate'],['students','參加者（勾選）；每個人的投稿、報名、檔案與核銷在研討會卡片上各自回報','pplid'],['note','補充說明／備註','area']],
   attend:[['confId','研討會（先在研討會清單建立）','confsel'],['people','發表人（勾選）','pplid'],['topic','論文題目'],['format','發表形式','sel',['','口頭','海報','邀請演講']],['authors','作者序列（可直接從通訊錄複製英文名）','area'],['award','得獎（沒有就空白；例：最佳海報獎）'],['fileLink','報告檔案連結'],['note','備註','area']],
-  award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
+  award:[['scope','國內／國際','sel',['國內','國際']],['organizer','主辦單位'],['conf','研討會名稱'],['topic','論文主題'],['date','舉辦日期','drange'],['winner','得獎人'],['award','得獎資訊'],['fileLink','報告檔案位置'],['registrar','校內生獲獎登錄表負責人'],['note','補充說明／備註','area']],
   event:[['date','日期','date'],['title','事項'],['who','參加的人（勾選後會出現在他們的工作期限）','ppl'],['note','備註','area']],
   pinfo:[['name','中文姓名'],['en','英文名'],['title','職稱（如共同主持人、行政助理）']],
   contact:[['email','Email'],['email2','其他 Email（校內或備用）'],['phone','電話／分機'],['pubName','論文用英文姓名（例：Yu-Ching Huang）'],['affils','論文用單位（英文，可按「＋ 新增一列」加多個，依論文上的順序排列）','rows',[['text','單位全名（例：Department of Materials Engineering, Ming Chi University of Technology, New Taipei 243303, Taiwan）']]],['orcid','ORCID'],['note','備註（例：實驗室座位、LINE ID）']],
@@ -500,6 +502,11 @@ function field([k,a,t,o],v){
     return`<div class="rows"><div class="rl">${a}</div>${grp}</div>`}
   if(t==='rows')return`<div class="rows" data-rows="${k}"><div class="rl">${a}</div>${(v||[]).map(r=>rowHTML(o,r)).join('')}<button type="button" class="btn ghost sm" data-addrow="${k}">＋ 新增一列</button></div>`;
   if(t==='confsel'){const cs=CONF().slice().sort((a,b)=>(span(b.date)?.s||'').localeCompare(span(a.date)?.s||''));return`<label>${a}<select name="${k}" required><option value="">—</option>${cs.map(c=>`<option value="${esc(c.id)}" ${v===c.id?'selected':''}>${esc(c.name)}（${esc(c.date||'')}）</option>`).join('')}</select></label>`}
+  if(t==='drange'){const sp=span(v),multi=sp?sp.e!==sp.s:true;
+    return`<fieldset class="drg" data-drg style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px"><legend style="font-size:13px;padding:0 4px">${a}</legend>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px"><label class="chk" style="font-weight:400"><input type="radio" name="${k}__n" value="1" ${multi?'':'checked'} data-drn> ${I('一天','One day')}</label><label class="chk" style="font-weight:400"><input type="radio" name="${k}__n" value="2" ${multi?'checked':''} data-drn> ${I('多天','Several days')}</label></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:end"><label>${I('開始日','Start')}<input type="date" name="${k}__s" value="${sp?sp.s:''}" data-drs></label><label data-dre ${multi?'':'hidden'}>${I('結束日','End')}<input type="date" name="${k}__e" value="${sp?sp.e:''}" ${sp?`min="${sp.s}"`:''}></label><span class="small mute" data-drd></span></div>
+    ${v&&!sp?`<p class="small mute" style="margin:4px 0 0">${I('原本填的：','Was: ')}${esc(v)}${I('（沒選日期就保留原本的）',' (kept if no date is picked)')}</p>`:''}</fieldset>`}
   if(t==='sdate'){const sp=span(v);return`<label>${a}<input type="date" name="${k}" value="${sp?sp.e:''}">${v&&!sp?`<span class="small mute">${I('原本填的：','Was: ')}${esc(v)}</span>`:''}</label>`}
   if(t==='money')return`<label>${a}<input type="text" inputmode="decimal" name="${k}" value="${esc(v??'')}" placeholder="${I('例：4000','e.g. 4000')}"></label>`;
   if(t==='hd')return`<div class="fhd">${a}</div>`;
@@ -519,7 +526,7 @@ function openEdit(type,id,extra){
   const an=AN.includes(type),selfOnly=!T()&&(type==='bp'||type==='proj')&&String(EDIT.id).split('|')[0]===ME.sid;EDIT.selfOnly=selfOnly;
   $('#dlgD').style.display=an?'':'none';$('#dlgS').textContent=an?'儲存並發布':I('儲存','Save');$('#dlgX').textContent=I('關閉','Close');$('#dlgS').style.display=selfOnly?'none':'';if(selfOnly)$('#dlgDel').style.display='none';
   $('#dlgHint').textContent=selfOnly?I('這是你自己的研究藍圖：只能存成草稿，老師審核後才會發布。','This is your own blueprint: save as a draft; your advisor will review and publish it.'):an?'分析建議：「只存草稿」成員看不到，「儲存並發布」後學生才看得到。':type==='nrec'?I('要收回推薦，取消全部勾選再儲存。','To withdraw, untick everyone and save.'):'';
-  $('#dlg').showModal();
+  $('#dlg').showModal();document.querySelectorAll('#dlgF [data-drg]').forEach(g=>drUpd(g));
 }
 async function saveEdit(del,draftOnly){
   const{type,id}=EDIT,fd=new FormData($('#dlgF')),d={};
@@ -530,6 +537,10 @@ async function saveEdit(del,draftOnly){
     if(t==='ppl'){d[k]=fd.getAll(k).join('、');return}
     if(t==='pplid'){d[k]=fd.getAll(k).map(String);return}
     if(t==='hd')return;
+    if(t==='drange'){const a=String(fd.get(k+'__s')||''),b=fd.get(k+'__n')==='2'?String(fd.get(k+'__e')||''):'',ymd=x=>x.split('-').map(Number).join('/');
+      if(!a){if(!b)d[k]=span(EDIT.cur[k])?'':(EDIT.cur[k]||'');else d[k]=ymd(b);return}
+      if(!b||b<=a){d[k]=ymd(a);return}
+      const[y1,m1,d1]=a.split('-').map(Number),[y2,m2,d2]=b.split('-').map(Number);d[k]=ymd(a)+'-'+(m2===m1&&y2===y1?d2:m2+'/'+d2);return}  // 跨年寫成 2026/12/30-1/2，span() 會自動跨到下一年
     if(t==='sdate'){const v=String(fd.get(k)||'');d[k]=v?v.split('-').map(Number).join('/'):'';return}
     const v=fd.get(k);d[k]=t==='chk'?v==='on':t==='list'?String(v||'').split(/[,、，]/).map(x=>x.trim()).filter(Boolean):String(v??'').trim()});
   if(type==='ai'){const a=REC.find(r=>r.type==='ai'&&r.key===id)?.data||{},L2=x=>String(x||'').split('\n').map(y=>y.trim()).filter(Boolean);
@@ -749,6 +760,9 @@ function confCard(c){const ps=confPeople(c),edA=(T()||AD())&&RSTATE==='ok',late=
   ${ps.map(id=>partRow(c,id)).join('')||`<p class="small mute">${I('還沒有參加者。','No participants yet.')}</p>`}
   ${joinCell(c).replace(/^<br>/,'<p class="small" style="margin:8px 0 0">')}${edA?`<p style="margin:8px 0 0"><select class="cpq" data-cpq="${esc(c.id)}" aria-label="${I('加入參加者','Add participant')}"><option value="">${I('＋ 加入參加者','＋ Add participant')}</option>${[...GKEYS,''].map(g=>`<optgroup label="${g?gN(g):I('其他','Other')}">${allStu().filter(s=>isActive(s)&&(g?s.group===g:!GKEYS.includes(s.group))&&!ps.includes(s.id)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}${staffOpts(ps)}</select></p>`:''}</div>`}
 const confNow=()=>CONF().filter(c=>!isClosed(c)&&(!span(c.date)||span(c.date).e>=iso(today())||daysTo(span(c.date).e)>=-120)).sort((a,b)=>(span(b.date)?.s||'9').localeCompare(span(a.date)?.s||'9'));  // 日期越遠的排在越上面
+const drUpd=g=>{const m=g.querySelector('[data-drn][value="2"]').checked,s=g.querySelector('[data-drs]'),eb=g.querySelector('[data-dre]'),en=eb.querySelector('input'),out=g.querySelector('[data-drd]');eb.hidden=!m;en.min=s.value||'';
+  if(m&&s.value&&en.value&&en.value<s.value)en.value=s.value;const n=m&&s.value&&en.value?Math.round((new Date(en.value)-new Date(s.value))/864e5)+1:s.value?1:0;out.textContent=n?I(`共 ${n} 天`,`${n} day${n>1?'s':''}`):''};
+document.addEventListener('input',e=>{const g=e.target.closest?.('[data-drg]');if(g)drUpd(g)});document.addEventListener('change',e=>{const g=e.target.closest?.('[data-drg]');if(g){if(e.target.matches('[data-drn][value="2"]')){const s=g.querySelector('[data-drs]'),en=g.querySelector('[data-dre] input');if(s.value&&!en.value)en.value=s.value}drUpd(g)}});
 document.addEventListener('submit',async e=>{const f=e.target.closest?.('[data-cpt]');if(!f)return;e.preventDefault();if(PV){toast(I('預覽中不能修改','Read-only preview'));return}
   const c=CONF().find(x=>x.id===f.dataset.cpt),id=f.dataset.sid;if(!c)return;const d={...cptR(c,id)};
   [...f.elements].forEach(el=>{if(!el.name)return;if(el.type==='checkbox')d[el.name]=el.checked;else d[el.name]=String(el.value||'').trim()});
