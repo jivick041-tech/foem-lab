@@ -1285,24 +1285,49 @@ const recsOf=(t,sid)=>REC.filter(r=>r.type===t&&r.sid===sid&&!r.data?.deleted);
 const numOf=x=>{const m=String(x??'').replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:null};
 const okBy=(sid,pid,t0)=>{const xs=REC.filter(x=>x.type==='mfb'&&x.key.split('|')[0]===sid&&x.key.split('|')[1]===pid&&x.data?.ok&&String(x.time)>=String(t0||''));return{m:xs.some(x=>!isStaffId(x.key.split('|')[2])),t:xs.some(x=>isStaffId(x.key.split('|')[2]))}};
 
-/* ② 關鍵數據：每次量到就記一筆，系統畫趨勢 */
-function kdChart(rows,target,unit){const W=340,H=130,L=40,R=10,Tp=10,B=22;if(!rows.length)return'';
-  const vs=rows.flatMap(r=>[r.v+(r.sd||0),r.v-(r.sd||0)]);if(target!=null)vs.push(target);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi===lo){hi+=1;lo-=1}const pd0=(hi-lo)*.12;lo-=pd0;hi+=pd0;
-  const x=i=>L+(rows.length<2?(W-L-R)/2:i*(W-L-R)/(rows.length-1)),y=v=>Tp+(hi-v)/(hi-lo)*(H-Tp-B),f=v=>Math.abs(v)>=100?v.toFixed(0):v.toFixed(2).replace(/\.?0+$/,'');
-  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block" role="img"><line x1="${L}" y1="${Tp}" x2="${L}" y2="${H-B}" stroke="#bbb"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#bbb"/>
-   <text x="${L-4}" y="${y(hi-pd0)+4}" font-size="10" text-anchor="end" fill="#888">${f(hi-pd0)}</text><text x="${L-4}" y="${y(lo+pd0)+4}" font-size="10" text-anchor="end" fill="#888">${f(lo+pd0)}</text>
-   ${target!=null?`<line x1="${L}" y1="${y(target)}" x2="${W-R}" y2="${y(target)}" stroke="#2a8" stroke-dasharray="4 3"/><text x="${W-R}" y="${y(target)-3}" font-size="10" text-anchor="end" fill="#2a8">${I('目標','target')} ${f(target)}${esc(unit||'')}</text>`:''}
-   ${rows.map((r,i)=>r.sd?`<line x1="${x(i)}" y1="${y(r.v+r.sd)}" x2="${x(i)}" y2="${y(r.v-r.sd)}" stroke="#7aa7e0"/>`:'').join('')}
-   <polyline fill="none" stroke="#2f6fd6" stroke-width="2" points="${rows.map((r,i)=>x(i)+','+y(r.v)).join(' ')}"/>
-   ${rows.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.v)}" r="3.5" fill="#2f6fd6"><title>${esc(r.d)}：${f(r.v)}${r.sd?' ± '+f(r.sd):''}${r.n?'（n='+r.n+'）':''} ${esc(r.c||'')}</title></circle><text x="${x(i)}" y="${H-6}" font-size="9" text-anchor="middle" fill="#888">${md(r.d)}</text>`).join('')}</svg>`}
+/* ② 關鍵數據：每次量到就記一筆，系統畫趨勢（橫軸為真實日期；時間刻度依長度自動調整） */
+const KDX={},KDR={};
+const KDP=[['3','近 3 個月','3 months'],['6','近 6 個月','6 months'],['12','近 1 年','1 year'],['0','全部歷程','All']];
+const kdNum=v=>v.toFixed(Math.abs(v)>=100?1:2).replace(/\.?0+$/,'');
+const kdSpan=rows=>rows.length?(pd(rows[rows.length-1].d)-pd(rows[0].d))/864e5:0;
+const kdCut=(rows,m)=>{if(!+m||!rows.length)return rows;const e=pd(rows[rows.length-1].d),c=iso(new Date(e.getFullYear(),e.getMonth()-m,e.getDate()));return rows.filter(r=>r.d>=c)};
+function kdTicks(a,b,max){const day=864e5,sp=(b-a)/day,out=[];
+  if(sp<=62){const st=[1,2,3,7,14,21,31].find(s=>sp/s<=max-1)||31;for(let d=new Date(a);d<=b;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+st))out.push([+d,(d.getMonth()+1)+'/'+d.getDate()]);return out}
+  const mo=sp/30.4,st=[1,2,3,6,12].find(s=>mo/s<=max)||Math.ceil(mo/max/12)*12;
+  let d=new Date(a.getFullYear(),a.getMonth()+(a.getDate()>1?1:0),1),yr=0;while(st>1&&(st>12?d.getMonth():d.getMonth()%st))d=new Date(d.getFullYear(),d.getMonth()+1,1);
+  for(;d<=b;d=new Date(d.getFullYear(),d.getMonth()+st,1)){const y=d.getFullYear(),m=d.getMonth()+1;out.push([+d,y!==yr?y+'/'+m:EN?d.toLocaleString('en',{month:'short'}):m+'月']);yr=y}
+  return out}
+function kdChart(rows,target,unit){if(!rows.length)return'';const W=Math.max(320,Math.min(720,innerWidth-70)),H=W>500?210:180,L=40,R=16,Tp=12,B=24,f=kdNum;
+  const vs=rows.flatMap(r=>[r.v+(r.sd||0),r.v-(r.sd||0)]);if(target!=null)vs.push(target);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi===lo){hi+=1;lo-=1}
+  const raw=(hi-lo)/4,p10=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*p10).find(s=>s>=raw*.999),lo0=lo;lo=Math.floor(lo/st+1e-9)*st;hi=Math.ceil(hi/st-1e-9)*st;if(lo0>=0&&lo<0)lo=0;
+  const a=pd(rows[0].d),b=pd(rows[rows.length-1].d),x=t=>b-a?L+8+(t-a)/(b-a)*(W-L-R-8):(L+W-R)/2,y=v=>Tp+(hi-v)/(hi-lo)*(H-Tp-B),X=r=>x(+pd(r.d)).toFixed(1);
+  const g={};rows.forEach(r=>(g[r.d]=g[r.d]||[]).push(r.v));const ln=Object.keys(g).sort().map(d=>x(+pd(d)).toFixed(1)+','+y(g[d].reduce((s,v)=>s+v,0)/g[d].length).toFixed(1)),many=rows.length>50;
+  let s='';for(let i=0;i<=Math.round((hi-lo)/st);i++){const v=lo+i*st;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${f(v)}</text>`}
+  s+=kdTicks(a,b,Math.floor((W-L-R)/52)).map(([t,l])=>`<line x1="${x(t)}" x2="${x(t)}" y1="${H-B}" y2="${H-B+4}" stroke="var(--mute)"/><text x="${x(t)}" y="${H-6}" font-size="11" text-anchor="middle" fill="var(--mute)">${l}</text>`).join('');
+  if(target!=null)s+=`<line x1="${L}" y1="${y(target)}" x2="${W-R}" y2="${y(target)}" stroke="#2a8" stroke-dasharray="4 3"/><text x="${W-R}" y="${y(target)-3}" font-size="11" text-anchor="end" fill="#2a8">${I('目標','target')} ${f(target)}${esc(unit||'')}</text>`;
+  s+=rows.map(r=>r.sd?`<line x1="${X(r)}" x2="${X(r)}" y1="${y(r.v+r.sd)}" y2="${y(r.v-r.sd)}" stroke="#7aa7e0" stroke-opacity="${many?.3:.6}"/>`:'').join('');
+  s+=`<polyline fill="none" stroke="#2f6fd6" stroke-width="2" stroke-opacity=".7" stroke-linejoin="round" points="${ln.join(' ')}"/>`;
+  s+=rows.map(r=>`<circle data-k="${esc(r.k)}" cx="${X(r)}" cy="${y(r.v).toFixed(1)}" r="${many?2.6:3.6}" fill="#2f6fd6"/>`).join('');
+  return`<svg data-kdsvg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;cursor:pointer" role="img" aria-label="${I('趨勢圖','Trend')}">${s}</svg>`}
+/* 圖＋期間切換；點圖上的點可看當次條件 */
+function kdView(id){const{rows,tg,unit}=KDX[id],sp=kdSpan(rows),ps=KDP.filter(p=>p[0]==='0'||sp>p[0]*30.5),on=ps.some(p=>p[0]===KDR[id])?KDR[id]:'0',xs=kdCut(rows,on),multi=new Set(xs.map(r=>r.d)).size<xs.length;
+  return`${ps.length>1?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${ps.map(p=>`<button type="button" class="btn ${p[0]===on?'':'ghost'} sm" data-kdr="${p[0]}" aria-pressed="${p[0]===on}">${I(p[1],p[2])}</button>`).join('')}</div>`:''}${kdChart(xs,tg,unit)}<p class="small mute" data-kdinfo style="margin:4px 0 6px;min-height:1.5em">${I('點圖上的點，可看當次的條件與數值。','Tap a point to see its condition and value.')}${multi?' '+I('同一天有多筆時，線畫在當天的平均。','Where a day has several entries, the line follows their mean.'):''}</p>`}
+document.addEventListener('click',e=>{const w=e.target.closest?.('[data-kdv]');if(!w||!KDX[w.dataset.kdv])return;const id=w.dataset.kdv,b=e.target.closest('[data-kdr]');
+  if(b){KDR[id]=b.dataset.kdr;w.innerHTML=kdView(id);return}
+  const g=e.target.closest('[data-kdsvg]');if(!g)return;let best=null,bd=1600;g.querySelectorAll('circle').forEach(c=>{const q=c.getBoundingClientRect(),d=(q.x+q.width/2-e.clientX)**2+(q.y+q.height/2-e.clientY)**2;if(d<bd){bd=d;best=c}});if(!best)return;
+  g.querySelectorAll('circle').forEach(c=>{c.setAttribute('stroke',c===best?'var(--ink)':'none');c.setAttribute('stroke-width',2)});const{rows,unit}=KDX[id],r=rows.find(x=>x.k===best.dataset.k);if(!r)return;
+  w.querySelector('[data-kdinfo]').innerHTML=`<b class="num" style="color:var(--ink)">${esc(r.d.replace(/-/g,'/'))}　${kdNum(r.v)}${r.sd?' ± '+kdNum(r.sd):''}${esc(unit||'')}</b>${r.n?` n=${esc(r.n)}`:''}${r.c?`<br>${esc(r.c)}`:''}`});
+/* 明細依月份收合，預設只展開最近一個月 */
+function kdList(id,rows,own){const g={};rows.slice().reverse().forEach(r=>(g[r.d.slice(0,7)]=g[r.d.slice(0,7)]||[]).push(r));
+  return Object.keys(g).sort().reverse().map((m,i)=>{const k='kd:'+id+':'+m;return`<details class="cl" data-sec="${esc(k)}" ${OPEN[k]??i===0?'open':''}><summary class="small"><b class="num">${m.replace('-','/')}</b>（${g[m].length}）</summary><table class="small" style="width:100%"><tr><th>${I('日期','Date')}</th><th>${I('條件','Condition')}</th><th>${I('結果','Value')}</th><th>n</th>${own?'<th></th>':''}</tr>${g[m].map(r=>`<tr><td class="num">${md(r.d)}</td><td>${esc(r.c||'')}</td><td class="num">${r.v}${r.sd?' ± '+r.sd:''}</td><td>${esc(r.n||'')}</td>${own?`<td><button class="btn ghost sm" type="button" data-kddel="${esc(r.k)}">${I('刪除','Delete')}</button></td>`:''}</tr>`).join('')}</table></details>`}).join('')}
 function kdBox(s,own){const ks=(s.blueprint?.kpis||[]).filter(k=>['perf','rel'].includes(k.type)),rs=recsOf('kd',s.id);
   const mets=[...new Set([...rs.map(r=>r.data.metric),...ks.map(k=>k.label)])].filter(Boolean);
   let b=`<p class="small mute" style="margin:0 0 6px">${I('每次量到關鍵數據就記一筆（條件、平均、標準差、樣本數），系統自動畫趨勢並對照目標。綠色虛線是研究藍圖的目標值。','Log each key measurement (condition, mean, SD, n); the trend is drawn against the blueprint target (green dashed line).')}</p>`;
   const shown=mets.filter(m=>rs.some(r=>r.data.metric===m));
   b+=shown.length?shown.map(m=>{const rows=rs.filter(r=>r.data.metric===m).map(r=>({k:r.key,d:r.data.date,v:+r.data.v,sd:numOf(r.data.sd)||0,n:r.data.n,c:r.data.cond})).filter(r=>!isNaN(r.v)).sort((a,b)=>a.d.localeCompare(b.d));
-    const kp=ks.find(k=>k.label===m),tg=kp?numOf(kp.target):null,unit=rs.find(r=>r.data.metric===m)?.data.unit||'',last=rows[rows.length-1];
-    return`<div class="card" style="margin-bottom:10px"><p style="margin:0 0 4px"><b>${esc(m)}</b>${unit?` <span class="small mute">（${esc(unit)}）</span>`:''}${last?` <span class="small">${I('最新','latest')} <b class="num">${last.v}${last.sd?' ± '+last.sd:''}</b>${last.n?` n=${esc(last.n)}`:''}</span>`:''}${kp?` <span class="small mute">${I('目標','target')}：${esc(kp.target)}</span>`:''}</p>${kdChart(rows,tg,unit)}
-     <details class="cl"><summary class="small">${I('明細','Details')}（${rows.length}）</summary><table class="small" style="width:100%"><tr><th>${I('日期','Date')}</th><th>${I('條件','Condition')}</th><th>${I('結果','Value')}</th><th>n</th>${own?'<th></th>':''}</tr>${rows.slice().reverse().map(r=>`<tr><td class="num">${md(r.d)}</td><td>${esc(r.c||'')}</td><td class="num">${r.v}${r.sd?' ± '+r.sd:''}</td><td>${esc(r.n||'')}</td>${own?`<td><button class="btn ghost sm" type="button" data-kddel="${esc(r.k)}">${I('刪除','Delete')}</button></td>`:''}</tr>`).join('')}</table></details></div>`}).join('')
+    const kp=ks.find(k=>k.label===m),tg=kp?numOf(kp.target):null,unit=rs.find(r=>r.data.metric===m)?.data.unit||'',last=rows[rows.length-1],vid=s.id+'|'+m;KDX[vid]={rows,tg,unit};
+    return`<div class="card" style="margin-bottom:10px"><p style="margin:0 0 4px"><b>${esc(m)}</b>${unit?` <span class="small mute">（${esc(unit)}）</span>`:''}${last?` <span class="small">${I('最新','latest')} <b class="num">${last.v}${last.sd?' ± '+last.sd:''}</b>${last.n?` n=${esc(last.n)}`:''}</span>`:''}${kp?` <span class="small mute">${I('目標','target')}：${esc(kp.target)}</span>`:''}</p><div data-kdv="${esc(vid)}">${kdView(vid)}</div>
+     <details class="cl"><summary class="small">${I('明細','Details')}（${rows.length}）</summary>${kdList(vid,rows,own)}</details></div>`}).join('')
    :`<p class="small mute">${I('還沒有記錄數據。','No data logged yet.')}</p>`;
   if(own&&(RSTATE==='ok'||PV))b+=`<details class="cl"><summary class="small">${I('＋ 記錄一筆數據','＋ Log a measurement')}</summary><form class="qf" data-kdform style="margin-top:6px">
     <label>${I('指標','Metric')}<input name="metric" list="kdm-${s.id}" required placeholder="${I('例如：疊層 PCE、DLS 粒徑','e.g. tandem PCE, DLS size')}"><datalist id="kdm-${s.id}">${mets.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></label>
