@@ -1019,11 +1019,11 @@ const pStudents=()=>`<h1>${L('成員','Members')}</h1>${newMemberForm()}${staffB
 /* ---------- 文獻卡與心得表單 ---------- */
 const QS_OLD=[['background','背景：這個領域目前在做什麼？','Background: what is the field currently doing?'],['problem','要解決的問題：作者想解決什麼？為什麼重要？','Problem: what do the authors address, and why does it matter?'],['prior','現有做法與瓶頸','Prior work and its bottlenecks'],['method','本篇的方法（材料、結構、製程、量測）','Method (materials, structure, process, measurements)'],['evidence','關鍵證據：除了效率，用哪些數據支持結論？','Key evidence: besides efficiency, what data support the conclusions?'],['novelty','創新點','Novelty'],['limits','優點與限制','Strengths and limitations'],['relevance','與我研究的關聯：哪些做法可以借用？','Relevance: what could I use in my own experiments?'],['questions','我還不懂的地方','Open questions']];
 const EVH={psc:['除了 PCE，有沒有分析電壓或 FF 損失？穩定性在什麼條件下測？','Beyond PCE: is Voc/FF loss analysed? Under what conditions was stability tested?'],opd:['D* 是用實測雜訊算的嗎？暗電流在什麼偏壓下量？頻寬怎麼量？','Is D* from measured noise? At what bias was dark current measured? How was bandwidth measured?'],bio:['偵測極限、選擇性有沒有在真實樣品中驗證？有沒有細胞或生物相容性測試？','Were LOD and selectivity validated in real samples? Any cell or biocompatibility tests?']};
-/* 一句話重點的字數：標點符號與空白不計 */
-const GMAX=200,gLen=t=>[...String(t||'').replace(/[\p{P}\s]/gu,'')].length;
-const gCnt=t=>{const n=gLen(t);return`<span class="small num" data-gcnt style="display:block;text-align:right;font-weight:400;color:var(${n>GMAX?'--r':'--mute'})">${n} / ${GMAX}${n>GMAX?' '+I('超過上限','Over the limit'):''}</span>`};
+/* 一句話重點的字數：中文每字算 1，英文單字或數字每個算 1；標點符號與空白不計 */
+const GMAX=200,gLen=t=>(String(t||'').match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+(?:[.'’\-‐‑](?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+)*/gu)||[]).length;
+const gCnt=t=>{const n=gLen(t);return`<span class="small num" data-gcnt style="display:block;text-align:right;font-weight:400;color:var(${n>GMAX?'--r':'--mute'})">${n} / ${GMAX} ${I('字','words')}${n>GMAX?' '+I('超過上限','Over the limit'):''}</span>`};
 document.addEventListener('input',e=>{const x=e.target.closest?.('.qf textarea[name=gist]');if(x&&x.nextElementSibling?.matches('[data-gcnt]'))x.nextElementSibling.outerHTML=gCnt(x.value)});
-const QS=[['gist','① 一句話重點（200 字內，不計標點）：解決什麼問題、用什麼方法、得到什麼結論','① One-sentence gist (≤ 200 characters, not counting punctuation or spaces): problem, method, conclusion',1],
+const QS=[['gist','① 一句話重點（200 字內，不計標點）：解決什麼問題、用什麼方法、得到什麼結論','① One-sentence gist (≤ 200 words): problem, method, conclusion',1],
   ['evidence','② 關鍵證據：哪一張圖或表最能支持主要結論？寫出圖號並說明怎麼看','② Key evidence: which figure or table best supports the main claim? Give the number and explain how to read it',1],
   ['relevance','③ 與我研究的關聯：哪一個做法、量測或想法可以用在我的實驗？打算怎麼用？','③ Relevance: which method, measurement or idea could I use, and how?',1],
   ['background','背景與現有做法的瓶頸','Background and the bottleneck of current approaches'],['method','方法：材料、結構、製程、量測','Method: materials, structure, process, measurements'],
@@ -1973,7 +1973,7 @@ document.addEventListener('submit',async e=>{
   const ff=e.target.closest('[data-fbform]');if(ff){e.preventDefault();const ffd=new FormData(ff),text=String(ffd.get('text')||'').trim(),light=String(ffd.get('light')||''),okc=ffd.get('ok')==='on';if(!text&&!light&&!okc)return;const b=ff.querySelector('button');b.disabled=true;
     const k=ff.dataset.fbform;if(await save('mfb',k,{text,ok:okc,...(light?{light}:{})})){const r=REC.find(x=>x.type==='mfb'&&x.key===k);if(r)r.sid=T()?'teacher':ME.sid;if(r&&T())r.data._by=ME.by;route(true)}else b.disabled=false;return}
   const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
-  if(gLen(new FormData(f).get('gist'))>GMAX){toast(I(`一句話重點超過 ${GMAX} 字（不計標點），請精簡後再儲存`,`The gist is over ${GMAX} characters; please shorten it`));f.querySelector('[name=gist]').focus();return}
+  if(gLen(new FormData(f).get('gist'))>GMAX){toast(I(`一句話重點超過 ${GMAX} 字（不計標點），請精簡後再儲存`,`The gist is over ${GMAX} words; please shorten it`));f.querySelector('[name=gist]').focus();return}
   const fd=new FormData(f),a={...(f.dataset.form.startsWith('own-')?(REC.find(x=>x.type==='own'&&x.sid===ME.sid&&x.key===f.dataset.form)?.data?.a||{}):(rec(ME.sid,'read',f.dataset.form)?.data?.a||{}))};QS.forEach(q=>{if(fd.has(q[0]))a[q[0]]=String(fd.get(q[0])||'').trim()});if(f.dataset.co)a.co=true;else delete a.co;
   const share=fd.get('share')==='on',btn=f.querySelector('button');btn.disabled=true;
   let ok;
